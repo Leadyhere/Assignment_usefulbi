@@ -146,3 +146,11 @@ A completed browser click does not always mean a React route has finished render
 Port mapping is host:container. Laptop55432 forwards to PostgreSQL5432. Container services use db5432 directly. GitHub has its own disposable service database on5432, and its separate full-Compose test uses55432; the two do not collide. A failed old workflow remains red after a code fix. Look at its commit and use the new revision's run.
 
 The additional infra/smoke_stack.py script tests HTTP across the real stack boundary rather than importing FastAPI directly. It checks readiness, authentication, roles, real Gold counts and UI fallback. CI cancels obsolete same-branch work, enforces timeouts/coverage and retains failure reports. These controls detect regressions; no CI design can guarantee that all future changes or external service outages will never fail.
+
+## Phase 6 audit learning notes
+
+The audit caught a copy-consistency bug: normalize() updates nested tags only. simulate() now also copies the corrected normalized value into its flattened field. The before object and database observation remain unchanged. A regression test uses a padded uppercase environment value to verify trimming, normalization, both after-values and immutable history.
+
+FastAPI Query and Path constraints reject unsupported numeric ranges before a query reaches PostgreSQL. A huge OFFSET previously produced a misleading database-unavailable response. New tests check422 responses, empty searches and empty posture. Exception tests cover missing timezone, zero/negative duration, over30 days and blank controls.
+
+Select now accepts an optional emptyLabel so violation dates say Latest snapshot while other controls retain All values. Browser tests check the label, empty searches, disabled next-page control, clearing search and zero failed-quality results. No AI agent was added in this audit.

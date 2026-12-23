@@ -1,8 +1,8 @@
 """Domain routers translate validated requests to application services."""
 
 from datetime import date
-from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import Annotated, Literal
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from backend.auth import current_user, approver
 from backend.schemas import (
     User,
@@ -19,6 +19,7 @@ from backend import services as s
 
 compliance = APIRouter(tags=["Compliance"], dependencies=[Depends(current_user)])
 workflow = APIRouter(tags=["Workflow"])
+RecordId = Annotated[int, Path(ge=1, le=9223372036854775807)]
 
 
 @compliance.get("/posture", response_model=Posture)
@@ -76,14 +77,14 @@ def violations(
     region: str | None = None,
     severity: Literal["HIGH", "MEDIUM", "LOW"] | None = None,
     search: str = Query("", max_length=120),
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=2147483647),
     page_size: int = Query(20, ge=1, le=100),
 ):
     return s.violations(locals(), page, page_size)
 
 
 @compliance.get("/violations/{ident}", response_model=Violation)
-def violation(ident: int) -> dict:
+def violation(ident: RecordId) -> dict:
     return s.violation(ident)
 
 
@@ -92,7 +93,7 @@ def quality(
     snapshot_date: date | None = None,
     check_name: str | None = None,
     passed: bool | None = None,
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=2147483647),
     page_size: int = Query(30, ge=1, le=100),
 ):
     parts, params = s.filters(
@@ -120,7 +121,9 @@ def quality(
 @workflow.post(
     "/remediations/{violation_id}/draft", status_code=201, response_model=Remediation
 )
-def draft(violation_id: int, body: Draft, user: User = Depends(current_user)) -> dict:
+def draft(
+    violation_id: RecordId, body: Draft, user: User = Depends(current_user)
+) -> dict:
     return s.make_draft(violation_id, body, user)
 
 
@@ -129,7 +132,7 @@ def proposals(
     status: Literal["PENDING", "EXECUTED_SIMULATED", "GRANTED", "REJECTED"]
     | None = None,
     kind: Literal["FIX", "EXCEPTION"] | None = None,
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=2147483647),
     page_size: int = Query(20, ge=1, le=100),
     user: User = Depends(current_user),
 ):
@@ -152,7 +155,7 @@ def proposals(
 
 
 @workflow.get("/remediations/{ident}", response_model=RemediationDetail)
-def proposal(ident: int, user: User = Depends(current_user)) -> dict:
+def proposal(ident: RecordId, user: User = Depends(current_user)) -> dict:
     row = s.query("SELECT * FROM remediations WHERE id=%s", (ident,), True)
     if not row:
         raise HTTPException(404, "Proposal not found")
@@ -169,10 +172,10 @@ def proposal(ident: int, user: User = Depends(current_user)) -> dict:
 
 
 @workflow.post("/remediations/{ident}/approve", response_model=Remediation)
-def approve(ident: int, body: Decision, user: User = Depends(approver)) -> dict:
+def approve(ident: RecordId, body: Decision, user: User = Depends(approver)) -> dict:
     return s.decide(ident, body, user, True)
 
 
 @workflow.post("/remediations/{ident}/reject", response_model=Remediation)
-def reject(ident: int, body: Decision, user: User = Depends(approver)) -> dict:
+def reject(ident: RecordId, body: Decision, user: User = Depends(approver)) -> dict:
     return s.decide(ident, body, user, False)

@@ -67,6 +67,13 @@ test("engineer investigation, independent approval, responsive real-data screens
   await expect(page.locator("tbody tr").first()).toContainText(
     "Bucket encryption",
   );
+  await expect(page.getByLabel("Dates", { exact: true }).locator("option:checked"))
+    .toHaveText("Latest snapshot");
+  await page.getByLabel("Search resource").fill("no-such-synthetic-resource");
+  await expect(page.getByText("No violations match your filters.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
+  await page.getByLabel("Search resource").fill("");
+  await expect(page.locator("tbody tr").first()).toContainText("Bucket encryption");
   await page.screenshot({
     path: "test-results/violations-375.png",
     fullPage: true,
@@ -87,6 +94,10 @@ test("engineer investigation, independent approval, responsive real-data screens
   await page.getByRole("link", { name: "Remediations", exact: true }).click();
   await expect(page.locator("tbody")).toContainText(`#${id}`);
   await page.getByRole("link", { name: "Data quality", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Data quality", exact: true })).toBeVisible();
+  await page.getByLabel("Results", { exact: true }).selectOption("false");
+  await expect(page.getByText("No quality results match these filters.")).toBeVisible();
+  await page.getByLabel("Results", { exact: true }).selectOption("true");
   await expect(page.locator("tbody tr").first()).toBeVisible();
   await page.screenshot({
     path: "test-results/quality-375.png",

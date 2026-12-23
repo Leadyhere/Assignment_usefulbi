@@ -230,6 +230,8 @@ def simulate(v, proposal):
             )
         after["tags"][field] = value
         after = normalize(after)
+        # Keep the flattened evidence and normalized tags in agreement.
+        after[field] = after["tags"][field]
     results = evaluate(after)
     if results[code] != "PASS":
         raise HTTPException(422, "Proposed value does not satisfy the rule")

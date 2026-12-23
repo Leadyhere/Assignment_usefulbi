@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, qs } from "./api";
 
 const number = (n) => new Intl.NumberFormat().format(n ?? 0);
-const label = (s) => s?.replaceAll("_", " ") || "—";
+const label = (s) => s?.replaceAll("_", " ") || "-";
 function useData(path, revision = 0) {
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
@@ -32,7 +32,7 @@ function Feedback({ state, children }) {
   if (state.loading)
     return (
       <div className="state" role="status">
-        Loading workspace data…
+        Loading workspace data.
       </div>
     );
   if (state.error)
@@ -55,7 +55,7 @@ function Heading({ eyebrow, title, description, action }) {
     </div>
   );
 }
-function Select({ label: caption, value, onChange, values }) {
+function Select({ label: caption, value, onChange, values, emptyLabel }) {
   return (
     <label className="filter-label">
       {caption}
@@ -64,7 +64,7 @@ function Select({ label: caption, value, onChange, values }) {
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">All {caption.toLowerCase()}</option>
+        <option value="">{emptyLabel || `All ${caption.toLowerCase()}`}</option>
         {values.map((v) => (
           <option key={v.value ?? v} value={v.value ?? v}>
             {v.label ?? v}
@@ -189,7 +189,7 @@ export function Login({ onLogin, expired }) {
             />
           </label>
           <button className="primary full" disabled={busy}>
-            {busy ? "Signing in…" : "Sign in to workspace "}
+            {busy ? "Signing in." : "Sign in to workspace "}
           </button>
           <p className="hint">
             Use your local engineer or approver credentials. Sessions stay in
@@ -219,7 +219,7 @@ export function Dashboard() {
         description="Observed compliance across your synthetic cloud inventory."
         action={
           <Link className="primary" to="/violations">
-            Explore violations ↗
+            Explore violations ?
           </Link>
         }
       />
@@ -268,7 +268,7 @@ export function Dashboard() {
               <article className="stat feature">
                 <span>Compliance score</span>
                 <strong>
-                  {latest.score ?? "—"}
+                  {latest.score ?? "-"}
                   <small>%</small>
                 </strong>
                 <p>Applicable checks passed</p>
@@ -335,7 +335,7 @@ export function Dashboard() {
                 </div>
               </div>
               <div className="chart-caption">
-                {state.data.trend[0].day} — {latest.day}
+                {state.data.trend[0].day} - {latest.day}
               </div>
             </section>
             <section className="panel">
@@ -361,7 +361,7 @@ export function Dashboard() {
                     <div className="progress">
                       <span style={{ width: `${g.score || 0}%` }} />
                     </div>
-                    <b>{g.score ?? "—"}%</b>
+                    <b>{g.score ?? "-"}%</b>
                     <span>{number(g.failed)} failed</span>
                   </div>
                 ))}
@@ -399,7 +399,7 @@ export function Violations() {
         <label className="filter-label">
           Search resource
           <input
-            placeholder="Resource ID…"
+            placeholder="Resource ID."
             value={values.search || ""}
             onChange={(e) => change("search", e.target.value)}
           />
@@ -435,6 +435,7 @@ export function Violations() {
             />
             <Select
               label="Dates"
+              emptyLabel="Latest snapshot"
               value={values.snapshot_date || ""}
               onChange={(v) => change("snapshot_date", v)}
               values={options.data.dates}
@@ -571,7 +572,7 @@ function DraftPanel({ resource: r, close }) {
         <div className="panel-heading">
           <h2>Review violation</h2>
           <button aria-label="Close review" onClick={close}>
-            ×
+            x
           </button>
         </div>
         <Pill value={r.severity} />
@@ -669,7 +670,7 @@ function DraftPanel({ resource: r, close }) {
               </div>
             )}
             <button className="primary full" disabled={busy}>
-              {busy ? "Submitting…" : "Submit for human review"}
+              {busy ? "Submitting." : "Submit for human review"}
             </button>
           </form>
         )}
@@ -810,7 +811,7 @@ function ReviewPanel({ id, user, close, changed }) {
         <div className="panel-heading">
           <h2>Proposal #{id}</h2>
           <button aria-label="Close proposal" onClick={close}>
-            ×
+            x
           </button>
         </div>
         <Feedback state={state}>
@@ -894,7 +895,7 @@ function ReviewPanel({ id, user, close, changed }) {
                         onClick={() => decide("approve")}
                       >
                         {busy
-                          ? "Saving…"
+                          ? "Saving."
                           : r.kind === "EXCEPTION"
                             ? "Grant exception"
                             : "Approve simulation"}

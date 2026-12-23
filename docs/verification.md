@@ -53,3 +53,17 @@ Policy RAG and embeddings, model-selected remediation tools/traces, dual-provide
 `55432:5432` means host port55432 forwards to container port5432. Changing internal API settings to55432 would break container networking. The logs show database readiness and passing DB tests, so the reported browser failure was not a database-port error.
 
 24 December checkpoint: exact PR#1 head804fc182d38f701ef927e78f3176c29fbf0bfe52 passed full CI run51423462347 and was merged into main at dfe9870b843142cd2225de2a57510725eba2ca3b. The subsequently strengthened browser regression passed three consecutive local runs with retries disabled (49.7seconds total).
+
+Final hardening checkpoint: https://github.com/Leadyhere/Assignment_usefulbi/actions/runs/51424561619 passed all steps at d5a9d39e8aed31a7aca0850042e45a3e620679f5. PR#2 merged to main as441cc494375dd72448997ba0d4a8a2d351d6a1a9. This local post-publication entry records the actual resulting commit; the post-merge run is verified separately.
+
+Final observed result (24 December 2026): main commit441cc494375dd72448997ba0d4a8a2d351d6a1a9 passed the entire post-merge workflow: https://github.com/Leadyhere/Assignment_usefulbi/actions/runs/51425364128. Python45 tests/85.89% coverage, browser integration, all three images and authenticated Compose smoke checks passed. Local database connection was verified on55432 and POSTGRES_HOST/POSTGRES_PORT were made explicit in the private.env without changing credentials. Next implementation work is phase7; local Git metadata reconciliation remains the documented user-terminal step.
+
+## Phase 6 edge-case audit - 24 December 2026
+
+Reproduced and fixed: oversized pagination returned misleading503 database errors; simulated tag corrections updated normalized tags but left the flattened evidence field stale; the violation date default was labelled All dates although the API returns the latest snapshot.
+
+API pagination now has a finite upper bound and record IDs match PostgreSQL bigint bounds. Invalid inputs return422 before SQL. Simulated copies keep both tag representations consistent while original history remains unchanged. The UI default says Latest snapshot.
+
+Fresh local checks:47 Python tests passed,86.97% backend coverage; pip check and Ruff passed; React production build and expanded browser integration passed (16.2seconds, zero retries). Added checks cover extreme IDs/pages, invalid enum/date inputs, nonexistent filters, normalized simulation evidence, timezone/duration/blank-controls exception validation, empty violation and quality screens, and recovery after clearing filters. Existing tests cover independent approval, concurrent decisions, rollback, expired tokens and unchanged history.
+
+Compose configuration validates; authenticated development-stack HTTP smoke passed. Local Docker engine access remains unavailable to this tool session. New hosted image builds and complete Compose smoke are required before merging this audit. No phase7 RAG work was implemented. CI verifies local deployment; no production CD destination is configured. These checks reduce regressions and do not establish that all possible bugs are absent.
