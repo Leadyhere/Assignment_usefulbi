@@ -2,7 +2,7 @@
 
 Last updated: 23 December 2026 (Asia/Kolkata).
 
-Status: phases 1-2 baseline complete; phases 4-6 implemented and locally verified on 23 December. Phase 3 model/Python/Git remote setup works; hosted CI and full container verification are being checked. Student teaching is deferred at the user's request. Later AI/evaluation/submission phases remain in scope.
+Status: phases 1-2 baseline complete; phases 4-6 implemented and locally verified on 23 December. Phase 3 model/Python/Git remote setup works; hosted CI and full container verification passed at the documented checkpoint; final revision checks are tracked in Actions. Student teaching is deferred at the user's request. Later AI/evaluation/submission phases remain in scope.
 
 ## Planned phases
 
@@ -10,7 +10,7 @@ Status: phases 1-2 baseline complete; phases 4-6 implemented and locally verifie
 |---|---|---|---|---|
 | 1. Requirements | Confirm users, features, mandatory criteria, deliverables and optional extras; fill project_requirements.md | Completed 22 | Seven FR-M items, fourteen AC items and technical/rubric/deliverable checklists recorded; implementation status kept separate | Complete: requirements baseline |
 | 2. HLD and LLD | Design app flow, responsibilities, schema, API contracts, agent tools, approval states, balanced folder structure and stack; update architecture.md, decision.md and rules.md | 22-23 | HLD, SOLID boundaries, compact file map, database ER/table design, API contracts, 12-rule catalog, three draft policy documents, approval state design, RAG and agent tool contracts and decisions recorded | Complete: design baseline; student review/verification pending |
-| 3. Project setup | Environment, Docker DB, model test, Git and CI | 23 | Ollama answer/tool-selection smoke tests passed; Python/PostgreSQL ready; GitHub upload and CI checks underway | Final CI verification pending |
+| 3. Project setup | Environment, Docker DB, model test, Git and CI | 23 | Ollama answer/tool-selection smoke tests passed; Python/PostgreSQL ready; GitHub upload and CI checks underway | Hosted full-stack checkpoint passed; final head tracked in Actions |
 | 4. Data and policy rules | Bronze/Silver/Gold, twelve rules, quality and scores | Completed 23 | 90,000 Silver rows; 1,080,000 checks; 270 quality results; identical score checksum on rerun; positive/negative tests per rule | Implemented and locally verified |
 | 5. Backend and database | Auth, APIs, schema, simulation/approval and audit | Completed 23 | Thirteen tables; JWT roles; independent approval; rollback/concurrency tests; 45 tests, 86% backend coverage | Implemented and locally verified |
 | 6. Frontend | Login, dashboard/trend, violations, remediations, approvals, quality | Completed 23 | Production build and real browser engineer-to-approver flow passed; desktop 1280 and mobile 375 tested | Implemented and locally verified |

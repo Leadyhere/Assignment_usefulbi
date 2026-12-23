@@ -1,10 +1,14 @@
 name: PolicyGuard checks
 on: [push, pull_request]
+concurrency:
+  group: policyguard-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -12,6 +16,8 @@ jobs:
           POSTGRES_DB: policyguard_test
           POSTGRES_USER: policyguard_test
           POSTGRES_PASSWORD: ci-only-disposable-password
+        # Isolated runner DB: host5432 -> container5432.
+        # The separate Compose smoke stack uses host55432 -> container5432.
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U policyguard_test -d policyguard_test"
@@ -31,6 +37,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -38,11 +46,12 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: python -m pip install -r requirements-lock.txt
       - run: python -m pip install --no-deps -e .
+      - run: python -m pip check
       - run: python -m ruff check backend pipelines tests infra
       - run: python -m pipelines.generate_synthetic
       - run: python -m pipelines.run_pipeline
       - run: python -m pipelines.run_pipeline
-      - run: python -m pytest -q --cov=backend --cov-report=term-missing --cov-fail-under=60
+      - run: python -m pytest -q --cov=backend --cov-report=term-missing --cov-report=xml:test-results/coverage.xml --junitxml=test-results/python.xml --cov-fail-under=60
       - run: npm ci && npm run build
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
@@ -55,8 +64,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-evidence
-          path: frontend/test-results/
+          name: test-evidence
+          path: |
+            frontend/test-results/
+            test-results/
+          retention-days: 14
       - run: docker build -f backend/Dockerfile -t policyguard-api:ci .
       - run: docker build -f pipelines/Dockerfile -t policyguard-pipeline:ci .
       - run: docker build -f frontend/Dockerfile -t policyguard-ui:ci .
@@ -65,9 +77,9 @@ jobs:
           python -c "import os; from pathlib import Path; Path('.env').write_text('\n'.join(k+'='+os.environ[k] for k in ('POSTGRES_DB','POSTGRES_USER','POSTGRES_PASSWORD','JWT_SECRET','ENGINEER_PASSWORD','APPROVER_PASSWORD')))"
           docker compose up -d db
           docker compose --profile data run --build --rm pipeline
-          docker compose up --build -d --wait api frontend
-          curl --fail --retry 10 --retry-delay 2 http://127.0.0.1:8080/api/health
-          curl --fail http://127.0.0.1:8080/violations
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 120 api frontend
+          python -m infra.smoke_stack
       - name: Container logs and cleanup
         if: always()
         run: |

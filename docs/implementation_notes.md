@@ -138,3 +138,11 @@ Record student answers and unresolved questions here after the walkthrough; none
 ## CI follow-up (24 December 2026)
 
 The initial hosted browser test selected a Rules field while React was still leaving the overview page. The test now waits for the destination heading before interacting, and Playwright manages API/UI readiness. This distinguishes navigation completion from a completed click. Python/data/build checks passed in that run. Full CI is rechecked after this change; no assertion is removed to hide the failure.
+
+### Why the CI run failed and how to read ports
+
+A completed browser click does not always mean a React route has finished rendering. The old test could change the overview's Rules field, then inspect the unfiltered violations page. It now waits for the violation heading and exact rule-filtered response, checks that all returned rows have that rule, then checks rendered content. No assertion was removed and no retry is used to hide failures.
+
+Port mapping is host:container. Laptop55432 forwards to PostgreSQL5432. Container services use db5432 directly. GitHub has its own disposable service database on5432, and its separate full-Compose test uses55432; the two do not collide. A failed old workflow remains red after a code fix. Look at its commit and use the new revision's run.
+
+The additional infra/smoke_stack.py script tests HTTP across the real stack boundary rather than importing FastAPI directly. It checks readiness, authentication, roles, real Gold counts and UI fallback. CI cancels obsolete same-branch work, enforces timeouts/coverage and retains failure reports. These controls detect regressions; no CI design can guarantee that all future changes or external service outages will never fail.

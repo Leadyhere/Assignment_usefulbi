@@ -1,6 +1,6 @@
 # PolicyGuard - working memory
 
-Last updated: 23 December 2026. Read this first when resuming, then verify actual files and current tests. This replaces stale setup-only summaries; decision.md retains decision history.
+Last updated: 24 December 2026. Read this first when resuming, then verify actual files and current tests. This replaces stale setup-only summaries; decision.md retains decision history.
 
 ## Current user direction
 
@@ -31,7 +31,7 @@ Complete setup and phases 4-6 autonomously now. Defer teaching; save detailed co
 
 ## Git and execution status
 
-User configured origin https://github.com/Leadyhere/Assignment_usefulbi.git. The repository is public and explicitly authorized for project upload. Local branchmain has no commits; tool cannot write .git metadata. Initial remote .gitignore commit created through the connected GitHub API (c1589c92c572396da9865faa75909f9bba2d4ecd). Full source upload and hosted CI verification are being finalized; do not assume they passed until recorded in docs/verification.md.
+User configured origin https://github.com/Leadyhere/Assignment_usefulbi.git. The repository is public and explicitly authorized for project upload. Local branchmain has no commits; tool cannot write .git metadata. Initial remote .gitignore commit created through the connected GitHub API (c1589c92c572396da9865faa75909f9bba2d4ecd). Source published at3d046412. PR#1 fix/ci-readiness addresses a browser navigation race; checkpoint303d644 passed full hosted CI run51422968884, including Docker builds and Compose startup. PR#1 was merged after its exact head passed; use the Actions link in docs/verification.md for current revision status. User explicitly requested stronger CI after observing old failed runs; do not dismiss the failure or claim future builds cannot fail.
 
 Docker engine named-pipe access is denied in this tool session, although the user's already-running database is accessible. Full local Compose/image verification is not claimed. API and Vite were started by the assistant for browser tests on8000/5173. Check live readiness before reusing them; sessions may stop between chats.
 
@@ -42,3 +42,9 @@ Finish delivery evidence, hosted CI and documentation consistency. Then phase7 i
 ## Rules for resuming
 
 Inspect actual files, never print credentials, use only synthetic/public data, keep consequences simulated and independently approved. Record significant decisions with alternatives and evidence. Do not overwrite history to make compliance look better. Keep AI code disclosure accurate. Existing Git project files remain in this repository rather than duplicating evolving copies into Library.
+
+## Latest reliability changes
+
+CI now cancels obsolete branch runs, checks dependency consistency, limits job duration, retains machine-readable test reports and verifies container logins/roles/data through infra/smoke_stack.py. Browser regression waits for the intended route and filtered API result, without retries that would hide flakes. Laptop55432 and container5432 are correct; CI's separate service uses5432 so it can coexist with the Compose smoke DB on55432. PR#1 merged at dfe9870b843142cd2225de2a57510725eba2ca3b after its exact head804fc182 passed full CI run51423462347. Main now includes the browser fix. Additional user-requested CI hardening is being finalized separately. Local Git metadata remains unsynchronized due tool write restrictions; README provides safe initial fetch/mixed-reset commands for the user.
+
+The strengthened browser test passed three consecutive local runs without retries (49.7seconds total). Additional HTTP stack smoke script is restricted to loopback hosts and ignores external proxy settings for these local requests.
