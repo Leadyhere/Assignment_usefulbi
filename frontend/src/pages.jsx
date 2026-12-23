@@ -119,7 +119,9 @@ export function Login({ onLogin, expired }) {
     setBusy(true);
     setError("");
     try {
-      await onLogin(username, password);
+      const submittedPassword = password;
+      setPassword("");
+      await onLogin(username, submittedPassword);
     } catch (e) {
       setError(e.message);
     } finally {
