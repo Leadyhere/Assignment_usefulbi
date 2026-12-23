@@ -45,9 +45,25 @@ test("engineer investigation, independent approval, responsive real-data screens
   await expect(
     page.getByRole("heading", { name: "Violation explorer", exact: true }),
   ).toBeVisible();
+  const filteredResponse = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return (
+      url.pathname === "/api/violations" &&
+      url.searchParams.get("rule") === "BUCKET_ENCRYPTION" &&
+      response.request().method() === "GET"
+    );
+  });
   await page
     .getByLabel("Rules", { exact: true })
     .selectOption("BUCKET_ENCRYPTION");
+  const filtered = await filteredResponse;
+  expect(filtered.status()).toBe(200);
+  const rows = (await filtered.json()).items;
+  expect(rows.length).toBeGreaterThan(0);
+  expect(rows.every((row) => row.rule_code === "BUCKET_ENCRYPTION")).toBe(true);
+  await expect(page.getByLabel("Rules", { exact: true })).toHaveValue(
+    "BUCKET_ENCRYPTION",
+  );
   await expect(page.locator("tbody tr").first()).toContainText(
     "Bucket encryption",
   );

@@ -84,7 +84,7 @@ npm run build
 npx playwright test
 ```
 
-Database integration tests require initialized, populated tables. Without `RUN_DB_TESTS=1`, DB tests are skipped. Browser tests require the two seeded local accounts and Chrome. Playwright starts the API/UI when absent and waits for readiness, or reuses healthy existing servers. They exercise a real simulated approval and leave that clearly labelled demo record in the local database. Screenshots are written to ignored `frontend/test-results/`. CI uses an isolated disposable database, runs the pipeline twice, tests Python, builds React and builds service images.
+Database integration tests require initialized, populated tables. Without `RUN_DB_TESTS=1`, DB tests are skipped. Browser tests require the two seeded local accounts and Chrome. Playwright starts the API/UI when absent and waits for readiness, or reuses healthy existing servers. They exercise a real simulated approval and leave that clearly labelled demo record in the local database. Screenshots are written to ignored `frontend/test-results/`. CI uses an isolated disposable database, runs the pipeline twice, tests Python with a coverage gate, builds React and all service images, and checks the complete Compose stack through authenticated HTTP requests. Obsolete same-branch runs are cancelled; JUnit/coverage/browser evidence is retained. See docs/verification.md for root causes, fixed revisions and the port map.
 
 ## Ollama setup result and future AI work
 
@@ -121,3 +121,15 @@ Primary references for learning and implementation:
 ## Current limits
 
 Local demonstration, not a production multi-tenant service. Fixed resource population and simplified cloud settings; no real cloud operations. No public registration or password-reset UI. Login limiting is per API process. Tokens are not persisted across refresh. Region/idle remedies are plan-only. Audit is application-enforced and transactional, not an externally tamper-proof audit service. The schema reserves AI tables, but RAG/chat/agent evaluation, final runbook/slides and student walkthrough remain later phases. See `docs/verification.md` for actual evidence and outstanding environment checks.
+
+## Initial local Git reconciliation
+
+Source publication used the authorized GitHub connector because this assistant session cannot write local `.git` metadata. On this initial local repository, which has no local commits, run the following **in your own terminal after the fix is merged** to associate the existing files with remote history. `--mixed` updates Git metadata/index and preserves working files; do not substitute `--hard`.
+
+```powershell
+git fetch origin
+git reset --mixed origin/main
+git status
+```
+
+If you have since made your own commits or staged changes, inspect/save them before following these initial-repository instructions. Future work should use a feature branch and PR, with the exact PR head green before merging. A rerun of an old failed workflow still tests that old commit.
