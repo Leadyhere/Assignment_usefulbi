@@ -42,6 +42,9 @@ test("engineer investigation, independent approval, responsive real-data screens
     fullPage: true,
   });
   await page.getByRole("link", { name: "Violations", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Violation explorer", exact: true }),
+  ).toBeVisible();
   await page
     .getByLabel("Rules", { exact: true })
     .selectOption("BUCKET_ENCRYPTION");

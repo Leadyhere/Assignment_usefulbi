@@ -9,4 +9,19 @@ export default defineConfig({
     ...(process.env.CI ? {} : { channel: "chrome" }),
   },
   reporter: "list",
+  webServer: [
+    {
+      command: `${process.platform === "win32" ? ".venv\\Scripts\\python.exe" : "python"} -m uvicorn backend.main:app --host 127.0.0.1 --port 8000`,
+      cwd: "..",
+      url: "http://127.0.0.1:8000/health",
+      reuseExistingServer: true,
+      timeout: 60000,
+    },
+    {
+      command: "npm run dev",
+      url: "http://127.0.0.1:5173",
+      reuseExistingServer: true,
+      timeout: 60000,
+    },
+  ],
 });

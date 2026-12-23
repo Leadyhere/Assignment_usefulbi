@@ -47,7 +47,7 @@ docker compose --profile data run --build --rm pipeline
 docker compose up --build -d api frontend
 ```
 
-Open http://127.0.0.1:8080. Stop the locally running Uvicorn process first if port 8000 is already occupied. The database remains on 55432 for host tools; containers use `db:5432`. Ollama runs separately on the host and is not needed for phases 4-6.
+Open http://127.0.0.1:8080. Stop the locally running Uvicorn process first if port 8000 is already occupied. The database remains on 55432 for host tools; containers use `db:5432`. The container pipeline regenerates Bronze in the named `bronze_data` volume, avoiding host bind-mount ownership issues; the local Python pipeline uses `data/bronze`. Ollama runs separately on the host and is not needed for phases 4-6.
 
 `docker compose down` stops the stack. Avoid `down -v`: that deletes the database volume. The schema is an additive version-1 initializer; future schema changes need explicit migrations. Container build/run verification status is recorded in `docs/verification.md` rather than assumed from Dockerfiles.
 
@@ -84,7 +84,7 @@ npm run build
 npx playwright test
 ```
 
-Database integration tests require initialized, populated tables. Without `RUN_DB_TESTS=1`, DB tests are skipped. Browser tests require the API/UI running, the two seeded local accounts and Chrome. They exercise a real simulated approval and leave that clearly labelled demo record in the local database. Screenshots are written to ignored `frontend/test-results/`. CI uses an isolated disposable database, runs the pipeline twice, tests Python, builds React and builds service images.
+Database integration tests require initialized, populated tables. Without `RUN_DB_TESTS=1`, DB tests are skipped. Browser tests require the two seeded local accounts and Chrome. Playwright starts the API/UI when absent and waits for readiness, or reuses healthy existing servers. They exercise a real simulated approval and leave that clearly labelled demo record in the local database. Screenshots are written to ignored `frontend/test-results/`. CI uses an isolated disposable database, runs the pipeline twice, tests Python, builds React and builds service images.
 
 ## Ollama setup result and future AI work
 
