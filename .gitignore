@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.venv/
+node_modules/
+__pycache__/
+37_Aviral_Nirgun/
+data/bronze/*
+!data/bronze/sample.json
+!data/bronze/manifest.json
