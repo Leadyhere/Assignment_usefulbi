@@ -1,0 +1,186 @@
+[
+  {
+    "resource_id": "demo-s3_bucket-00001",
+    "type": "s3_bucket",
+    "account": "demo-account-01",
+    "region": "ap-southeast-1",
+    "tags": {
+      "owner": "demo-owner-001",
+      "team": "platform",
+      "environment": "production",
+      "cost_center": "demo-cc-01",
+      "project": "demo-project-01"
+    },
+    "encrypted": false,
+    "public_access": true,
+    "created_at": "2026-01-11",
+    "last_used": "2026-10-03",
+    "snapshot_date": "2026-11-01"
+  },
+  {
+    "resource_id": "demo-ebs_volume-00002",
+    "type": "ebs_volume",
+    "account": "demo-account-02",
+    "region": "ap-south-1",
+    "tags": {
+      "owner": "demo-owner-002",
+      "team": "analytics",
+      "environment": "production",
+      "cost_center": "demo-cc-02",
+      "project": "demo-project-02",
+      "data_classification": "restricted"
+    },
+    "encrypted": true,
+    "public_access": false,
+    "created_at": "2024-12-04",
+    "last_used": "2026-10-12",
+    "snapshot_date": "2026-11-01"
+  },
+  {
+    "resource_id": "demo-ec2_instance-00003",
+    "type": "ec2_instance",
+    "account": "demo-account-03",
+    "region": "us-east-1",
+    "tags": {
+      "owner": "demo-owner-003",
+      "team": "applications",
+      "environment": "development",
+      "data_classification": "internal"
+    },
+    "encrypted": null,
+    "public_access": false,
+    "created_at": "2025-02-27",
+    "last_used": "2026-09-29",
+    "snapshot_date": "2026-11-01"
+  },
+  {
+    "resource_id": "demo-s3_bucket-00004",
+    "type": "s3_bucket",
+    "account": "demo-account-01",
+    "region": "ap-southeast-1",
+    "tags": {
+      "owner": "demo-owner-004",
+      "team": "operations",
+      "cost_center": "demo-cc-04",
+      "project": "demo-project-04",
+      "data_classification": "restricted"
+    },
+    "encrypted": true,
+    "public_access": false,
+    "created_at": "2026-03-22",
+    "last_used": "2026-10-27",
+    "snapshot_date": "2026-11-01"
+  },
+  {
+    "resource_id": "demo-ebs_volume-00005",
+    "type": "ebs_volume",
+    "account": "demo-account-02",
+    "region": "ap-southeast-1",
+    "tags": {
+      "owner": "demo-owner-005",
+      "team": "platform",
+      "environment": "development",
+      "cost_center": "demo-cc-05",
+      "project": "demo-project-05",
+      "data_classification": "public"
+    },
+    "encrypted": true,
+    "public_access": false,
+    "created_at": "2025-09-14",
+    "last_used": "2026-09-28",
+    "snapshot_date": "2026-11-01"
+  },
+  {
+    "resource_id": "demo-ec2_instance-00006",
+    "type": "ec2_instance",
+    "account": "demo-account-03",
+    "region": "us-east-1",
+    "tags": {
+      "owner": "demo-owner-006",
+      "team": "analytics",
+      "environment": "staging",
+      "cost_center": "demo-cc-06",
+      "project": "demo-project-06",
+      "data_classification": "restricted"
+    },
+    "encrypted": null,
+    "public_access": false,
+    "created_at": "2026-02-21",
+    "last_used": "2026-09-21",
+    "snapshot_date": "2026-11-01"
+  },
+  {
+    "resource_id": "demo-s3_bucket-00007",
+    "type": "s3_bucket",
+    "account": "demo-account-01",
+    "region": "ap-south-1",
+    "tags": {
+      "owner": "demo-owner-007",
+      "team": "applications",
+      "cost_center": "demo-cc-07",
+      "project": "demo-project-07",
+      "data_classification": "public"
+    },
+    "encrypted": true,
+    "public_access": false,
+    "created_at": "2026-03-09",
+    "last_used": "2026-07-07",
+    "snapshot_date": "2026-11-01"
+  },
+  {
+    "resource_id": "demo-ebs_volume-00008",
+    "type": "ebs_volume",
+    "account": "demo-account-02",
+    "region": "ap-southeast-1",
+    "tags": {
+      "owner": "demo-owner-008",
+      "team": "operations",
+      "environment": "staging",
+      "cost_center": "demo-cc-08",
+      "project": "demo-project-08",
+      "data_classification": "internal"
+    },
+    "encrypted": true,
+    "public_access": false,
+    "created_at": "2025-01-21",
+    "last_used": "2026-10-15",
+    "snapshot_date": "2026-11-01"
+  },
+  {
+    "resource_id": "demo-ec2_instance-00009",
+    "type": "ec2_instance",
+    "account": "demo-account-03",
+    "region": "ap-southeast-1",
+    "tags": {
+      "owner": "demo-owner-009",
+      "team": "platform",
+      "environment": "sandbox",
+      "cost_center": "demo-cc-01",
+      "project": "demo-project-09",
+      "data_classification": "public"
+    },
+    "encrypted": null,
+    "public_access": false,
+    "created_at": "2024-11-30",
+    "last_used": "2026-09-14",
+    "snapshot_date": "2026-11-01"
+  },
+  {
+    "resource_id": "demo-s3_bucket-00010",
+    "type": "s3_bucket",
+    "account": "demo-account-01",
+    "region": "us-east-1",
+    "tags": {
+      "owner": "demo-owner-010",
+      "environment": "development",
+      "cost_center": "demo-cc-02",
+      "project": "demo-project-10",
+      "data_classification": "restricted"
+    },
+    "encrypted": true,
+    "public_access": false,
+    "created_at": "2025-01-11",
+    "last_used": "2026-10-12",
+    "snapshot_date": "2026-11-01"
+  }
+]

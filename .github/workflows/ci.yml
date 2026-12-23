@@ -1,0 +1,84 @@
+name: PolicyGuard checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_DB: policyguard_test
+          POSTGRES_USER: policyguard_test
+          POSTGRES_PASSWORD: ci-only-disposable-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U policyguard_test -d policyguard_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_DB: policyguard_test
+      POSTGRES_USER: policyguard_test
+      POSTGRES_PASSWORD: ci-only-disposable-password
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: 5432
+      JWT_SECRET: ci-only-disposable-jwt-secret-at-least-32-characters
+      ENGINEER_PASSWORD: ci-only-engineer-password
+      APPROVER_PASSWORD: ci-only-approver-password
+      RUN_DB_TESTS: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: python -m pip install -r requirements-lock.txt
+      - run: python -m pip install --no-deps -e .
+      - run: python -m ruff check backend pipelines tests infra
+      - run: python -m pipelines.generate_synthetic
+      - run: python -m pipelines.run_pipeline
+      - run: python -m pipelines.run_pipeline
+      - run: python -m pytest -q --cov=backend --cov-report=term-missing --cov-fail-under=60
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Browser integration
+        run: |
+          python -m backend.auth
+          python -m uvicorn backend.main:app --host 127.0.0.1 > /tmp/policyguard-api.log 2>&1 &
+          api_pid=$!
+          npm --prefix frontend run dev > /tmp/policyguard-ui.log 2>&1 &
+          ui_pid=$!
+          trap 'kill "$api_pid" "$ui_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health && curl -fsS http://127.0.0.1:5173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          cd frontend
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence
+          path: frontend/test-results/
+      - run: docker build -f backend/Dockerfile -t policyguard-api:ci .
+      - run: docker build -f pipelines/Dockerfile -t policyguard-pipeline:ci .
+      - run: docker build -f frontend/Dockerfile -t policyguard-ui:ci .
+      - name: Complete Compose smoke test
+        run: |
+          python -c "import os; from pathlib import Path; Path('.env').write_text('\n'.join(k+'='+os.environ[k] for k in ('POSTGRES_DB','POSTGRES_USER','POSTGRES_PASSWORD','JWT_SECRET','ENGINEER_PASSWORD','APPROVER_PASSWORD')))"
+          docker compose up -d db
+          docker compose --profile data run --build --rm pipeline
+          docker compose up --build -d --wait api frontend
+          curl --fail --retry 10 --retry-delay 2 http://127.0.0.1:8080/api/health
+          curl --fail http://127.0.0.1:8080/violations
+      - name: Container logs and cleanup
+        if: always()
+        run: |
+          docker compose logs --tail=30 api frontend || true
+          docker compose down || true

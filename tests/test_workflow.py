@@ -1,0 +1,230 @@
+"""DB integration: set RUN_DB_TESTS=1; temporary users/proposals are cleaned up."""
+
+import os
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+import pytest
+from fastapi.testclient import TestClient
+from backend.main import app
+from backend.database import connect_database
+from backend.auth import password_hash
+from backend.services import query
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("RUN_DB_TESTS") != "1", reason="Requires initialized test database"
+)
+
+
+@pytest.fixture
+def accounts():
+    names = ["test-" + uuid4().hex[:12] for _ in range(2)]
+    password = "test-only-long-password"
+    ids = []
+    with connect_database() as conn:
+        for name, role in zip(names, ["engineer", "approver"]):
+            ids.append(
+                conn.execute(
+                    "INSERT INTO users(username,password_hash,role) VALUES (%s,%s,%s) RETURNING id",
+                    (name, password_hash.hash(password), role),
+                ).fetchone()[0]
+            )
+    client = TestClient(app)
+    tokens = []
+    for name in names:
+        response = client.post(
+            "/auth/token", data={"username": name, "password": password}
+        )
+        assert response.status_code == 200
+        tokens.append({"Authorization": "Bearer " + response.json()["access_token"]})
+    yield client, tokens, ids
+    with connect_database() as conn:
+        conn.execute(
+            "DELETE FROM audit_log WHERE actor_id=ANY(%s) OR remediation_id IN (SELECT id FROM remediations WHERE requested_by=ANY(%s))",
+            (ids, ids),
+        )
+        conn.execute(
+            "DELETE FROM exceptions WHERE remediation_id IN (SELECT id FROM remediations WHERE requested_by=ANY(%s))",
+            (ids,),
+        )
+        conn.execute("DELETE FROM remediations WHERE requested_by=ANY(%s)", (ids,))
+        conn.execute("DELETE FROM users WHERE id=ANY(%s)", (ids,))
+
+
+def test_auth_and_views(accounts):
+    c, t, _ = accounts
+    assert c.get("/posture").status_code == 401
+    assert c.get("/posture", headers={"Authorization": "Bearer bad"}).status_code == 401
+    assert (
+        c.post(
+            "/auth/token", data={"username": "missing", "password": "wrong"}
+        ).status_code
+        == 401
+    )
+    for path in [
+        "/auth/me",
+        "/filters",
+        "/posture?group_by=team",
+        "/violations?page_size=5",
+        "/quality",
+        "/remediations",
+    ]:
+        assert c.get(path, headers=t[0]).status_code == 200, path
+    assert c.get("/violations?page_size=101", headers=t[0]).status_code == 422
+    assert (
+        c.get(
+            "/posture?from_date=2026-12-01&to_date=2026-11-01", headers=t[0]
+        ).status_code
+        == 422
+    )
+    posture = c.get("/posture", headers=t[0]).json()
+    assert len(posture["trend"]) == 30
+
+
+def test_fix_independent_approval_and_history(accounts):
+    c, t, _ = accounts
+    v = c.get("/violations?rule=BUCKET_ENCRYPTION&page_size=1", headers=t[0]).json()[
+        "items"
+    ][0]
+    r = c.post(
+        f"/remediations/{v['id']}/draft",
+        headers=t[0],
+        json={"kind": "FIX", "note": "Test simulation"},
+    )
+    assert r.status_code == 201, r.text
+    ident = r.json()["id"]
+    url = f"/remediations/{ident}/approve"
+    assert (
+        c.post(url, headers=t[0], json={"reason": "not authorized"}).status_code == 403
+    )
+    accepted = c.post(url, headers=t[1], json={"reason": "Evidence reviewed"})
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["status"] == "EXECUTED_SIMULATED"
+    assert (
+        accepted.json()["simulation_result"]["rule_results"]["BUCKET_ENCRYPTION"]
+        == "PASS"
+    )
+    assert c.post(url, headers=t[1], json={"reason": "repeat"}).status_code == 409
+    assert c.get(f"/violations/{v['id']}", headers=t[0]).json()["encrypted"] is False
+    detail = c.get(f"/remediations/{ident}", headers=t[0]).json()
+    assert len(detail["audit"]) == 2
+
+
+def test_self_approval_rejected_and_reject_reason(accounts):
+    c, t, _ = accounts
+    v = c.get("/violations?page_size=1", headers=t[0]).json()["items"][0]
+    r = c.post(
+        f"/remediations/{v['id']}/draft", headers=t[1], json={"kind": "FIX"}
+    ).json()
+    assert (
+        c.post(
+            f"/remediations/{r['id']}/approve", headers=t[1], json={"reason": "self"}
+        ).status_code
+        == 403
+    )
+    r = c.post(
+        f"/remediations/{v['id']}/draft", headers=t[0], json={"kind": "FIX"}
+    ).json()
+    url = f"/remediations/{r['id']}/reject"
+    assert c.post(url, headers=t[1], json={"reason": " "}).status_code == 422
+    assert (
+        c.post(url, headers=t[1], json={"reason": "Needs more evidence"}).json()[
+            "status"
+        ]
+        == "REJECTED"
+    )
+
+
+def test_exception_and_validation(accounts):
+    c, t, _ = accounts
+    v = query(
+        """SELECT rr.id FROM rule_results rr JOIN resource_snapshots s ON s.id=rr.resource_snapshot_id
+      WHERE rr.rule_code='REGION_ALLOWED' AND rr.status='FAIL' AND s.owner IS NOT NULL LIMIT 1""",
+        one=True,
+    )
+    now = datetime.now(timezone.utc)
+    body = {
+        "kind": "EXCEPTION",
+        "note": "Temporary demo allowance",
+        "owner": "fictional owner",
+        "controls": "Review daily",
+        "valid_from": now.isoformat(),
+        "valid_until": (now + timedelta(days=7)).isoformat(),
+    }
+    r = c.post(f"/remediations/{v['id']}/draft", headers=t[0], json=body)
+    assert r.status_code == 201, r.text
+    ident = r.json()["id"]
+    assert (
+        c.post(
+            f"/remediations/{ident}/approve",
+            headers=t[1],
+            json={"reason": "Temporary scope reviewed"},
+        ).json()["status"]
+        == "GRANTED"
+    )
+    assert (
+        c.get(f"/remediations/{ident}", headers=t[0]).json()["exception"]["active"]
+        is True
+    )
+    body["valid_until"] = (now + timedelta(days=31)).isoformat()
+    assert (
+        c.post(f"/remediations/{v['id']}/draft", headers=t[0], json=body).status_code
+        == 422
+    )
+
+
+def test_invalid_simulation_rolls_back_and_expired_token(accounts):
+    import jwt
+    from backend.auth import secret
+
+    c, t, ids = accounts
+    expired = jwt.encode(
+        {"sub": str(ids[0]), "iss": "policyguard", "exp": 1},
+        secret(),
+        algorithm="HS256",
+    )
+    assert (
+        c.get("/auth/me", headers={"Authorization": "Bearer " + expired}).status_code
+        == 401
+    )
+    v = c.get("/violations?rule=ENV_ALLOWED&page_size=1", headers=t[0]).json()["items"][
+        0
+    ]
+    r = c.post(
+        f"/remediations/{v['id']}/draft",
+        headers=t[0],
+        json={"kind": "FIX", "value": "still-invalid"},
+    ).json()
+    response = c.post(
+        f"/remediations/{r['id']}/approve",
+        headers=t[1],
+        json={"reason": "Test invalid value"},
+    )
+    assert response.status_code == 422
+    detail = c.get(f"/remediations/{r['id']}", headers=t[0]).json()
+    assert detail["status"] == "PENDING"
+    assert len(detail["audit"]) == 1
+    assert c.get("/violations/999999999", headers=t[0]).status_code == 404
+    assert c.get("/remediations/999999999", headers=t[0]).status_code == 404
+
+
+def test_concurrent_decisions_have_one_winner(accounts):
+    from concurrent.futures import ThreadPoolExecutor
+
+    c, t, _ = accounts
+    v = c.get("/violations?rule=BUCKET_PRIVATE&page_size=1", headers=t[0]).json()[
+        "items"
+    ][0]
+    r = c.post(
+        f"/remediations/{v['id']}/draft", headers=t[0], json={"kind": "FIX"}
+    ).json()
+
+    def act(_):
+        return c.post(
+            f"/remediations/{r['id']}/approve",
+            headers=t[1],
+            json={"reason": "Concurrent review"},
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(act, range(2))) == [200, 409]
+    assert len(c.get(f"/remediations/{r['id']}", headers=t[0]).json()["audit"]) == 2

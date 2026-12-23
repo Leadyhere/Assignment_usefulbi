@@ -1,0 +1,302 @@
+"""Read models and transactional human decisions, separate from HTTP routing."""
+
+from copy import deepcopy
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import HTTPException
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from backend.database import connect_database
+from pipelines.run_pipeline import evaluate, normalize, score
+
+
+def query(sql, params=(), one=False, conn=None):
+    if conn is None:
+        with connect_database() as db:
+            return query(sql, params, one, db)
+    cur = conn.cursor(row_factory=dict_row).execute(sql, params)
+    return cur.fetchone() if one else cur.fetchall()
+
+
+def latest():
+    return query("SELECT max(snapshot_date) AS day FROM snapshots", one=True)["day"]
+
+
+def filters(values, mapping):
+    parts = []
+    params = []
+    for key, column in mapping.items():
+        if values.get(key) is not None and values[key] != "":
+            parts.append(f"{column}=%s")
+            params.append(values[key])
+    return parts, params
+
+
+def posture(
+    account=None, team=None, rule=None, from_date=None, to_date=None, group_by="account"
+):
+    parts, params = filters(
+        locals(), {"account": "d.account", "team": "d.team", "rule": "d.rule_code"}
+    )
+    if from_date:
+        parts.append("s.snapshot_date>=%s")
+        params.append(from_date)
+    if to_date:
+        parts.append("s.snapshot_date<=%s")
+        params.append(to_date)
+    where = " AND ".join(parts) or "TRUE"
+    rows = query(
+        f"""SELECT s.snapshot_date AS day,sum(pass_count)::bigint AS passed,sum(fail_count)::bigint AS failed,
+        sum(na_count)::bigint AS not_applicable FROM daily_compliance d JOIN snapshots s ON s.id=d.snapshot_id
+        WHERE {where} GROUP BY s.snapshot_date ORDER BY day""",
+        params,
+    )
+    for r in rows:
+        r["score"] = score(r["passed"], r["failed"])
+    column = {"account": "d.account", "team": "d.team", "rule": "d.rule_code"}[group_by]
+    end = rows[-1]["day"] if rows else None
+    groups = []
+    if end:
+        groups = query(
+            f"""SELECT {column} AS name,sum(pass_count)::bigint AS passed,sum(fail_count)::bigint AS failed
+            FROM daily_compliance d JOIN snapshots s ON s.id=d.snapshot_id WHERE {where} AND s.snapshot_date=%s GROUP BY {column} ORDER BY name""",
+            [*params, end],
+        )
+        for r in groups:
+            r["score"] = score(r["passed"], r["failed"])
+    return {
+        "latest": rows[-1] if rows else None,
+        "trend": rows,
+        "groups": groups,
+        "group_by": group_by,
+    }
+
+
+JOIN = """FROM rule_results rr JOIN rules p ON p.code=rr.rule_code
+ JOIN resource_snapshots rs ON rs.id=rr.resource_snapshot_id JOIN resources r USING(resource_id)
+ JOIN snapshots s ON s.id=rs.snapshot_id"""
+SELECT = """rr.id,rr.rule_code,p.title,p.severity,p.section,rr.status,r.resource_id,r.type,r.account,r.region,
+ s.snapshot_date,rs.owner,rs.team,rs.environment,rs.cost_center,rs.project,rs.data_classification,
+ rs.encrypted,rs.public_access,rs.last_used,rs.tags"""
+
+
+def violations(values, page, page_size):
+    values = dict(values)
+    values["snapshot_date"] = values.get("snapshot_date") or latest()
+    parts, params = filters(
+        values,
+        {
+            "snapshot_date": "s.snapshot_date",
+            "account": "r.account",
+            "team": "rs.team",
+            "rule": "rr.rule_code",
+            "type": "r.type",
+            "region": "r.region",
+            "severity": "p.severity",
+        },
+    )
+    parts.append("rr.status='FAIL'")
+    if values.get("search"):
+        parts.append("r.resource_id ILIKE %s")
+        params.append("%" + values["search"] + "%")
+    where = " AND ".join(parts)
+    total = query(f"SELECT count(*) AS n {JOIN} WHERE {where}", params, True)["n"]
+    items = query(
+        f"SELECT {SELECT} {JOIN} WHERE {where} ORDER BY rr.id LIMIT %s OFFSET %s",
+        [*params, page_size, (page - 1) * page_size],
+    )
+    return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+
+def violation(ident, conn=None):
+    row = query(
+        f"SELECT {SELECT} {JOIN} WHERE rr.id=%s AND rr.status='FAIL'",
+        (ident,),
+        True,
+        conn,
+    )
+    if row is None:
+        raise HTTPException(404, "Violation not found")
+    return row
+
+
+def record_row(v):
+    return {
+        **v,
+        "snapshot_date": str(v["snapshot_date"]),
+        "last_used": str(v["last_used"]),
+        "tags": {
+            k: v[k]
+            for k in (
+                "owner",
+                "team",
+                "environment",
+                "cost_center",
+                "project",
+                "data_classification",
+            )
+            if v[k] is not None
+        },
+    }
+
+
+def citation(section):
+    document = {"TAG": "tagging", "GOV": "governance", "EXC": "exceptions"}[section[:3]]
+    text = (
+        Path(__file__).resolve().parents[1] / "docs" / "policies" / f"{document}.md"
+    ).read_text(encoding="utf-8")
+    chunk = next((s for s in text.split("\n## ") if s.startswith(section)), None)
+    if not chunk:
+        raise HTTPException(503, "Policy section unavailable")
+    return {
+        "document_id": document,
+        "section": section,
+        "source_revision": 1,
+        "excerpt": chunk.strip(),
+    }
+
+
+def evidence(v, kind):
+    sections = [v["section"]]
+    if kind == "EXCEPTION":
+        sections += ["EXC-01", "EXC-03", "EXC-04"]
+        if v["rule_code"] == "BUCKET_PRIVATE":
+            sections.append("EXC-02")
+    return [citation(section) for section in sections]
+
+
+def make_draft(ident, body, user):
+    v = violation(ident)
+    if body.kind == "EXCEPTION":
+        if v["rule_code"] == "OWNER_REQUIRED" or not v["owner"]:
+            raise HTTPException(
+                422, "Establish resource owner before requesting an exception"
+            )
+        if v["rule_code"] == "BUCKET_PRIVATE" and v["data_classification"] != "public":
+            raise HTTPException(
+                422, "Public bucket exception requires public classification"
+            )
+        if body.valid_until <= datetime.now(timezone.utc):
+            raise HTTPException(422, "Exception end must be in the future")
+    proposal = body.model_dump(mode="json")
+    proposal["source"] = "manual_policy_template"
+    proposal["summary"] = f"Review {v['title']} for {v['resource_id']}"
+    proposal["simulation_only"] = True
+    citations = evidence(v, body.kind)
+    with connect_database() as conn:
+        row = query(
+            """INSERT INTO remediations(violation_id,requested_by,kind,proposal,citations)
+          VALUES (%s,%s,%s,%s,%s) RETURNING *""",
+            (ident, user.id, body.kind, Jsonb(proposal), Jsonb(citations)),
+            True,
+            conn,
+        )
+        conn.execute(
+            "INSERT INTO audit_log(remediation_id,actor_id,action,reason) VALUES (%s,%s,%s,%s)",
+            (row["id"], user.id, "PENDING", "Manual policy-based proposal submitted"),
+        )
+    return row
+
+
+def simulate(v, proposal):
+    before = record_row(v)
+    after = deepcopy(before)
+    code = v["rule_code"]
+    if code in ("BUCKET_ENCRYPTION", "VOLUME_ENCRYPTION"):
+        after["encrypted"] = True
+    elif code == "BUCKET_PRIVATE":
+        after["public_access"] = False
+    elif code in ("REGION_ALLOWED", "IDLE_LIMIT"):
+        return {
+            "mode": "plan_only",
+            "message": "Human-reviewed action plan; no migration, deletion or score improvement asserted.",
+        }
+    else:
+        field = {
+            "OWNER_REQUIRED": "owner",
+            "TEAM_REQUIRED": "team",
+            "ENV_REQUIRED": "environment",
+            "ENV_ALLOWED": "environment",
+            "COST_CENTER_REQUIRED": "cost_center",
+            "PROJECT_REQUIRED": "project",
+            "PROD_CLASSIFICATION": "data_classification",
+        }[code]
+        value = (proposal.get("value") or "").strip()
+        if not value:
+            raise HTTPException(
+                422, "A human-confirmed replacement tag value is required"
+            )
+        after["tags"][field] = value
+        after = normalize(after)
+    results = evaluate(after)
+    if results[code] != "PASS":
+        raise HTTPException(422, "Proposed value does not satisfy the rule")
+    old = evaluate(before)
+    return {
+        "mode": "simulated_copy",
+        "before": before,
+        "after": after,
+        "rule_results": results,
+        "before_score": score(
+            list(old.values()).count("PASS"), list(old.values()).count("FAIL")
+        ),
+        "projected_score": score(
+            list(results.values()).count("PASS"), list(results.values()).count("FAIL")
+        ),
+    }
+
+
+def decide(ident, body, user, approve):
+    with connect_database() as conn:
+        r = query(
+            "SELECT * FROM remediations WHERE id=%s FOR UPDATE", (ident,), True, conn
+        )
+        if not r:
+            raise HTTPException(404, "Proposal not found")
+        if user.role != "approver" or r["requested_by"] == user.id:
+            raise HTTPException(403, "An independent approver must decide")
+        if r["status"] != "PENDING":
+            raise HTTPException(409, "Proposal already decided")
+        if not body.reason.strip():
+            raise HTTPException(422, "Decision reason required")
+        status = "REJECTED"
+        result = None
+        if approve:
+            v = violation(r["violation_id"], conn)
+            if r["citations"] != evidence(v, r["kind"]):
+                raise HTTPException(
+                    409, "Policy evidence changed; submit a new proposal"
+                )
+            if r["kind"] == "FIX":
+                result = simulate(v, r["proposal"])
+                status = "EXECUTED_SIMULATED"
+            else:
+                from backend.schemas import Draft
+
+                proposal = Draft(**r["proposal"])
+                if (
+                    not v["owner"]
+                    or v["rule_code"] == "OWNER_REQUIRED"
+                    or (
+                        v["rule_code"] == "BUCKET_PRIVATE"
+                        and v["data_classification"] != "public"
+                    )
+                    or proposal.valid_until <= datetime.now(timezone.utc)
+                ):
+                    raise HTTPException(422, "Exception is no longer eligible")
+                conn.execute(
+                    "INSERT INTO exceptions(remediation_id,valid_from,valid_until,rationale) VALUES (%s,%s,%s,%s)",
+                    (ident, proposal.valid_from, proposal.valid_until, proposal.note),
+                )
+                status = "GRANTED"
+        conn.execute(
+            "UPDATE remediations SET status=%s,decided_by=%s,decided_at=now(),reason=%s,simulation_result=%s WHERE id=%s",
+            (status, user.id, body.reason, Jsonb(result) if result else None, ident),
+        )
+        conn.execute(
+            "INSERT INTO audit_log(remediation_id,actor_id,action,reason) VALUES (%s,%s,%s,%s)",
+            (ident, user.id, status, body.reason),
+        )
+        return query("SELECT * FROM remediations WHERE id=%s", (ident,), True, conn)

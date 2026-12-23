@@ -1,0 +1,136 @@
+# PolicyGuard: implementation walkthrough to study later
+
+Updated 23 December 2026. This records substantial ChatGPT/Codex assistance. Implementation and student understanding are separate: the student still needs to review, practise, and explain this code. Do not describe generated code as independently authored.
+
+## 1. What the application does
+
+Imagine a company has storage buckets, disk volumes and virtual machines. Its fictional rules say every resource needs an owner, buckets must be private and encrypted, and only two regions are approved. PolicyGuard reads fictional daily inventories, checks those rules, and lets an engineer ask an independent officer to review a proposed correction. All effects are simulated.
+
+Example: a November 30 bucket has encrypted=false. Bronze preserves that original JSON. Silver stores its fields in typed PostgreSQL columns. Gold records BUCKET_ENCRYPTION=FAIL. The dashboard shows the failure. An engineer submits a proposal with the corresponding governance-policy section. An approver reviews it. The application copies the observation in memory, sets encrypted=true in the copy, reevaluates the rules, and stores that projected result alongside an audit record. The actual November 30 observation still says false.
+
+The current proposal is a **manual policy template**, not an AI agent. Phase 7 adds retrieval/chat; phase 8 adds actual model-selected tools. The UI says this explicitly.
+
+## 2. High-level flow and boundaries
+
+```mermaid
+flowchart TD
+  A[Seeded generator] --> B[Bronze JSON]
+  B --> C[Validation and normalization]
+  C --> D[(Silver and Gold tables)]
+  D --> E[FastAPI services]
+  E --> F[React workspace]
+  F --> G[Independent human review]
+  G --> H[Simulated copy and audit]
+```
+
+The generator and policy checks do not call a model. PostgreSQL is the source of truth. React displays API responses and collects input. FastAPI validates identity, roles, request values and transitions. Browser buttons are convenience controls; the backend enforces the real boundary.
+
+## 3. File responsibilities and code chunks
+
+### pipelines/generate_synthetic.py
+
+1. Constants describe the fictional resource types, regions and tags.
+2. `make_resources` creates stable resource identities. `random.Random(seed)` makes fake data reproducible; it is never used for passwords.
+3. `advance_day` simulates some daily corrections and regressions. `iter_snapshots` copies each day's records so later edits cannot change earlier days.
+4. `validate_snapshot` rejects malformed fields, types and dates. A known but disallowed region is valid input and becomes a policy failure later.
+5. `generate` writes one day's JSON at a time and a manifest containing checksums. Matching partial output can be restored after cloning; conflicting parameters and unexpected files are refused.
+6. The command-line parser exposes resource count, days, seed, start date and output folder.
+
+### pipelines/run_pipeline.py
+
+1. `RULES` is the twelve-rule catalog: code, human title, severity and source section. The written policy and this catalog must agree.
+2. `normalize` trims tag whitespace and lowercases environment/classification. It does not invent missing owners or teams.
+3. `evaluate` returns PASS, FAIL or NOT_APPLICABLE for every rule. Example: volume encryption is not applicable to a bucket. Idle age uses snapshot date, not today's clock, so rerunning historical data is stable.
+4. `score` computes `100 * passed / (passed + failed)`, rounded to two decimals. Not-applicable checks are excluded. No applicable checks produces null, not a misleading 100%.
+5. `quality_checks` checks counts, duplicates, fields, file dates, recognized types/regions and schema/date consistency. The runner adds JSON-array validity, source checksum and stable identity: nine checks per day.
+6. The runner records quality results before rejecting bad input. It checks the stored partition checksum: identical history is skipped; changed history is refused rather than overwritten.
+7. One transaction loads a day's resource identities, Silver snapshots, Gold rule results and daily aggregate counts. Psycopg COPY batches records efficiently. A failed transaction leaves no half-loaded day.
+8. Gold aggregates hold counts rather than rounded group averages. APIs sum counts before calculating percentages, so a small account does not get the same weight as a much larger account accidentally.
+
+Silver and Gold are **database tables**, not missing JSON directories. Their main tables are `resource_snapshots`, `rule_results` and `daily_compliance`. Bronze remains in `data/bronze`.
+
+### infra/schema.sql and infra/setup_local.py
+
+The SQL initializes thirteen tables with primary keys, foreign keys, uniqueness rules, allowed statuses and filter indexes. `policy_chunks` and `agent_runs` reserve storage for later phases; they do not imply those features already work. `CREATE TABLE IF NOT EXISTS` is a version-1 initializer, not a migration framework for future schema changes.
+
+The local setup script creates `.env` from the example, replacing credential placeholders with random secrets. It never overwrites an existing configuration or prints credentials. Existing seeded passwords are not changed by rerunning seeds. Losing `.env` does not reset database users.
+
+### backend/database.py
+
+`connect_database` loads local configuration, accepts process-environment overrides, and opens a connection with a timeout. Using `with connect_database()` commits successful work and rolls back exceptions. `initialize` applies SQL; `check_database` verifies the database and vector extension without modifying records.
+
+### backend/schemas.py
+
+Pydantic models are contracts. `Draft` limits lengths and validates exception owner/reason/controls and timezone-aware dates of at most 30 days. `Decision` requires a reason. Typed responses describe violations, quality checks, scores and remediations in Swagger. `Page[T]` shares pagination structure while preserving item types. Password hashes are never response fields.
+
+### backend/auth.py
+
+1. `PasswordHash.recommended()` uses the established Argon2 library. The application does not invent password hashing.
+2. `/auth/token` accepts OAuth2 form input, verifies a hash, and issues a signed JWT valid for 60 minutes. An unknown username still performs a dummy hash check.
+3. `current_user` validates signature, issuer and expiry through PyJWT, then reloads the active user and role from PostgreSQL. A role change therefore affects the next request.
+4. `approver` adds a role check. Identity failures return 401; role failures return 403.
+5. A small per-process login limiter allows 20 attempts per minute per peer. It is a local-demo guard, not distributed production rate limiting.
+6. `seed_users` creates engineer and approver accounts using environment passwords. Rerunning does not replace existing hashes.
+
+### backend/services.py
+
+This is the business layer, separated from HTTP routes. `query` shares safe parameterized SQL handling. Dynamic column names come only from hardcoded allowlists; user values are bound parameters.
+
+`posture` reads Gold summaries; `violations` joins rule results to their snapshot, resource and rule evidence. `citation` extracts an exact section from a local synthetic policy. Exceptions also cite their duration, approval and expiry procedure.
+
+`make_draft` checks eligibility and atomically creates a pending proposal and its audit entry. `simulate` applies a correction to a copy, reevaluates all applicable rules and rejects invalid replacement values. Region migrations and idle-resource removal are plan-only: no cloud migration/deletion or invented score gain is claimed.
+
+`decide` locks the proposal row with `FOR UPDATE`, checks role and requester separation, verifies it is still pending, rechecks policy evidence and eligibility, and writes the outcome and audit in one transaction. Two simultaneous approvals produce one success and one conflict. A failed simulation leaves the proposal pending, with no approval audit entry.
+
+### backend/api.py and backend/main.py
+
+The compliance and workflow routers translate validated HTTP requests into service calls. The main module assembles routers, CORS, readiness, JSON request logging and safe error handlers. Logs use request IDs and status/duration, not authorization headers or passwords. `/docs` is the generated API reference.
+
+### frontend/src/api.js
+
+One small adapter owns the API base URL, in-memory bearer token, request handling and error conversion. `VITE_API_BASE_URL` can override the default `/api`. The development proxy and nginx forward that prefix to FastAPI. A 401 ends the browser session. Refreshing the page also ends it because the token is deliberately not persisted in localStorage.
+
+### frontend/src/main.jsx
+
+The application owns the authenticated user, login/logout, role-aware navigation and route layout. Engineers see overview, violations, remediations and quality; approvers additionally see the approval queue. Route checks improve usability but do not replace backend permissions.
+
+### frontend/src/pages.jsx
+
+Shared `useData`, `Feedback`, `Select`, `Pager` and `Pill` keep related UI behavior together. Requests ignore stale responses when filters change. Each page has loading/error/empty handling. Dashboard counts are checks, not distinct resources. A resource can fail several checks.
+
+The violation drawer collects a manual correction or exception. The review drawer shows policy excerpts and the full decision audit. Only an independent approver sees decision controls. The server still validates every decision. The quality page shows the persisted ingestion checks.
+
+### frontend/src/styles.css
+
+Shared colors, spacing, table scrolling, cards, chart bars and responsive breakpoints produce one consistent workspace. On narrow screens the sidebar becomes horizontal navigation; wide data tables scroll inside their panel. The chart uses CSS bars and real API percentages, avoiding a chart library for this simple series.
+
+### Containers, tests and CI
+
+Each runtime has a Dockerfile. Compose starts database, API and frontend; the pipeline is an explicit one-shot `data` profile. Database data persists in a named volume. `docker compose down` stops services; **do not use `down -v` unless deliberately deleting the database**.
+
+Python tests cover generator determinism, positive/negative cases for each rule, score/quality boundaries, auth, independent approval, transaction rollback, concurrency and exception validation. Integration fixtures create temporary users/proposals and remove their own records. The browser test exercises a real engineer-to-approver flow and leaves one clearly named simulated demo approval. It checks desktop and mobile sizes and browser runtime errors.
+
+CI uses a disposable PostgreSQL service and intentionally disposable test credentials. These are not the laptop's `.env` values. CI regenerates history, runs the pipeline twice, tests with coverage, builds React and builds all three images. Hosted outcomes must be recorded from actual runs, not inferred from the existence of YAML.
+
+## 4. Why these choices fit this laptop
+
+- No model call for 90,000 records or 1,080,000 deterministic checks: lower latency, reproducible results and no API-token cost.
+- Database COPY and daily batches: avoid one insert round trip per rule result.
+- Plain functions and cohesive modules: each responsibility is visible without dozens of empty abstractions. SOLID is applied through boundaries rather than unnecessary classes.
+- Psycopg plus explicit SQL: schema, transactions and joins are easy to trace. Trade-off: queries and future migrations must be maintained manually.
+- Small Ollama model setup was tested separately. Keep it unloaded when not needed on 8 GB RAM. Groq remains optional; dual-model review cannot guarantee correctness or approve a change.
+
+## 5. Learning order and teach-back questions
+
+1. Trace one bucket from JSON to Silver to a Gold FAIL. Why is an unencrypted bucket not malformed JSON?
+2. Calculate one score manually. Why are not-applicable checks excluded?
+3. Follow login from form to hash check to JWT to database role lookup. What is 401 versus 403?
+4. Submit a proposal, then review it as a different user. Why is hiding a button insufficient security?
+5. Explain row locks and the atomic audit transaction. What happens if simulation validation fails?
+6. Compare observed and projected scores. Why must yesterday's observation remain unchanged?
+7. Read each React helper and follow one filter request. What happens when the session expires?
+8. Regenerate a cloned dataset and run the pipeline twice. Why do the second run's counts stay fixed?
+9. Read the tests and change one policy in a separate experiment. Which tests should fail and why?
+10. Explain which parts still need RAG/agent implementation. A policy excerpt in a manual draft is not proof of model reasoning or retrieval evaluation.
+
+Record student answers and unresolved questions here after the walkthrough; none are marked understood yet.

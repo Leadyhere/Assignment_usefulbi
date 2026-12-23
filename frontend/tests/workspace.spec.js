@@ -1,0 +1,99 @@
+import { test, expect } from "@playwright/test";
+import { existsSync } from "node:fs";
+if (existsSync("../.env")) process.loadEnvFile("../.env");
+
+test("engineer investigation, independent approval, responsive real-data screens", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  async function login(username, key) {
+    await page.getByLabel("Username", { exact: true }).fill(username);
+    await page.getByLabel("Password", { exact: true }).fill(process.env[key]);
+    await page.getByRole("button", { name: "Sign in to workspace" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Know where you stand." }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Daily compliance percentages" }),
+    ).toBeVisible();
+  }
+  await page.goto("/");
+  await page.screenshot({
+    path: "test-results/login-1280.png",
+    fullPage: true,
+  });
+  await login("engineer", "ENGINEER_PASSWORD");
+  await expect(page.locator(".bar")).toHaveCount(30);
+  await page.screenshot({
+    path: "test-results/dashboard-1280.png",
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    )
+    .toBe(true);
+  await page.screenshot({
+    path: "test-results/dashboard-375.png",
+    fullPage: true,
+  });
+  await page.getByRole("link", { name: "Violations", exact: true }).click();
+  await page
+    .getByLabel("Rules", { exact: true })
+    .selectOption("BUCKET_ENCRYPTION");
+  await expect(page.locator("tbody tr").first()).toContainText(
+    "Bucket encryption",
+  );
+  await page.screenshot({
+    path: "test-results/violations-375.png",
+    fullPage: true,
+  });
+  await page
+    .locator("tbody tr")
+    .first()
+    .getByRole("button", { name: "Review", exact: true })
+    .click();
+  await page
+    .getByLabel("Reason / review notes")
+    .fill("Browser smoke test: synthetic encryption simulation.");
+  await page.getByRole("button", { name: "Submit for human review" }).click();
+  const saved = page.getByRole("heading", { name: /Proposal #\d+ submitted/ });
+  await expect(saved).toBeVisible();
+  const id = (await saved.textContent()).match(/#(\d+)/)[1];
+  await page.getByRole("button", { name: "Close review" }).click();
+  await page.getByRole("link", { name: "Remediations", exact: true }).click();
+  await expect(page.locator("tbody")).toContainText(`#${id}`);
+  await page.getByRole("link", { name: "Data quality", exact: true }).click();
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+  await page.screenshot({
+    path: "test-results/quality-375.png",
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Sign out" }).click();
+  // Login preserves current SPA path; return to overview before officer login.
+  await page.goto("/");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await login("approver", "APPROVER_PASSWORD");
+  await page.getByRole("link", { name: "Approval queue", exact: true }).click();
+  const row = page.locator("tbody tr").filter({ hasText: `#${id} / FIX` });
+  await row.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Policy evidence" }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Decision reason")
+    .fill("Independent browser verification of cited synthetic policy.");
+  await page.getByRole("button", { name: "Approve simulation" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Simulated outcome" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: "test-results/approval-1280.png",
+    fullPage: true,
+  });
+  expect(errors).toEqual([]);
+});

@@ -1,0 +1,123 @@
+# PolicyGuard
+
+Synthetic cloud-governance dashboard with deterministic checks and human-approved simulations.
+
+**Implemented through phase 6:** seeded history, Bronze/Silver/Gold, 12 policy rules, quality checks, PostgreSQL schema, authenticated FastAPI, approval/audit workflow and React workspace. RAG chat and model-driven remediation remain phases 7 and 8. Current proposals are explicitly manual policy templates.
+
+## Run locally on Windows
+
+Prerequisites: Python 3.14, Node 24, Docker Desktop with Linux containers. This project uses PostgreSQL host port **55432**, because port 5432 was unavailable on the development laptop.
+
+From the repository folder in PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe -m pip install --no-deps -e .
+.\.venv\Scripts\python.exe -m infra.setup_local
+docker compose up -d db
+.\.venv\Scripts\python.exe -m backend.database --init
+.\.venv\Scripts\python.exe -m pipelines.generate_synthetic
+.\.venv\Scripts\python.exe -m pipelines.run_pipeline
+.\.venv\Scripts\python.exe -m backend.auth
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
+```
+
+In another PowerShell window:
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173. API documentation: http://127.0.0.1:8000/docs. Readiness: http://127.0.0.1:8000/health.
+
+Login names are `engineer` and `approver`. Their passwords are the `ENGINEER_PASSWORD` and `APPROVER_PASSWORD` values in your private `.env`. The setup script generates random credentials only when `.env` is absent. Existing environments must contain all keys listed in `.env.example`. Seeding preserves existing database accounts; editing a password in `.env` does not reset an existing user. Never commit `.env` or paste its contents into issues or screenshots.
+
+Bearer tokens expire after 60 minutes, stay only in browser memory, and are cleared on refresh/sign-out. An engineer can request a draft; a different authenticated approver must approve/reject it. The UI never changes a real cloud resource.
+
+## Container path
+
+After creating `.env`, the intended complete-container startup is:
+
+```powershell
+docker compose up -d db
+docker compose --profile data run --build --rm pipeline
+docker compose up --build -d api frontend
+```
+
+Open http://127.0.0.1:8080. Stop the locally running Uvicorn process first if port 8000 is already occupied. The database remains on 55432 for host tools; containers use `db:5432`. Ollama runs separately on the host and is not needed for phases 4-6.
+
+`docker compose down` stops the stack. Avoid `down -v`: that deletes the database volume. The schema is an additive version-1 initializer; future schema changes need explicit migrations. Container build/run verification status is recorded in `docs/verification.md` rather than assumed from Dockerfiles.
+
+## Data and policies
+
+- Seed 42; 3,000 stable fictional resources over 1-30 November 2026: **90,000 observations**. Dates are simulated, not real collection dates.
+- Three fictional accounts; four named teams plus missing-team cases; buckets, volumes and instances. No real customer, employee, patient or cloud account records.
+- Bronze: dated JSON files, sample and checksum manifest in `data/bronze`.
+- Silver: PostgreSQL `resources`, `snapshots`, `resource_snapshots` with normalized typed fields and original tag evidence.
+- Gold: **1,080,000** `rule_results` and daily aggregate counts in `daily_compliance`. There are no separate Silver/Gold JSON folders.
+- Nine stored quality checks per day (**270 results**) cover counts, duplicates, required fields, file dates, recognized regions/types, field/date validity, JSON arrays, checksums and stable identity.
+- Identical partitions are skipped on rerun. Conflicting history is refused. Scores are computed from stored aggregate counts and remain unchanged by approvals/exceptions.
+- Compliance = passed / (passed + failed) x 100. Not-applicable checks are excluded; an empty denominator returns null. A resource may contribute multiple failures.
+- Policies in `docs/policies` are original fictional project policies with disclosed AI assistance, not company policy or official AWS requirements.
+
+Rule families: owner, team, environment presence/value, cost centre, project, production classification, bucket encryption, volume encryption, private buckets, approved regions and idle age. See `architecture.md` for thresholds and applicability.
+
+Date selection example:
+
+```powershell
+.\.venv\Scripts\python.exe -m pipelines.run_pipeline --from-date 2026-11-01 --to-date 2026-11-05
+```
+
+Full daily data is ignored by Git and regenerated after cloning. The committed compatible manifest/sample can be restored by the generator. External dataset URL/licence: not applicable; no external dataset was downloaded. No public distribution licence is assigned yet.
+
+## Tests and builds
+
+```powershell
+.\.venv\Scripts\python.exe -m ruff check backend pipelines tests infra
+$env:RUN_DB_TESTS='1'
+.\.venv\Scripts\python.exe -m pytest -q --cov=backend --cov-report=term-missing --cov-fail-under=60
+cd frontend
+npm run build
+npx playwright test
+```
+
+Database integration tests require initialized, populated tables. Without `RUN_DB_TESTS=1`, DB tests are skipped. Browser tests require the API/UI running, the two seeded local accounts and Chrome. They exercise a real simulated approval and leave that clearly labelled demo record in the local database. Screenshots are written to ignored `frontend/test-results/`. CI uses an isolated disposable database, runs the pipeline twice, tests Python, builds React and builds service images.
+
+## Ollama setup result and future AI work
+
+Ollama with `qwen3:1.7b` was verified on the development laptop: a short answer and a structured tool-selection request succeeded. No training is needed. A successful standalone model response does not mean RAG or the tool loop is implemented. Model settings are environment-configured. Groq is optional; no key is required for the implemented phases. A second model review will never substitute for human approval.
+
+## Project map
+
+| Location | Responsibility |
+|---|---|
+| backend/ | HTTP contracts, authentication, database access and workflow services |
+| pipelines/ | Reproducible synthetic generation, ingestion and deterministic rules |
+| frontend/src/ | API adapter, routes/pages and shared responsive styles |
+| infra/ | SQL initializer and private local configuration setup |
+| docs/policies/ | Three fictional policy documents with section identifiers |
+| tests/ and frontend/tests/ | Unit, database integration and browser verification |
+| docs/implementation_notes.md | Detailed explanation of every component for later learning |
+| memory.md, phases.md, decision.md | Current status, roadmap and decision history |
+
+## AI assistance and external acknowledgements
+
+ChatGPT/Codex substantially assisted with requirements analysis, HLD/LLD, policy drafts, generator/pipeline, backend, frontend, tests, configuration and documentation. **Student review, understanding and teach-back remain pending.** This is not presented as independently written code. Maintain this disclosure as the project changes.
+
+Established packages are installed through their package managers, not copied into the repository: FastAPI/Starlette/Uvicorn, Pydantic, Psycopg, python-dotenv, PyJWT, pwdlib/Argon2, PostgreSQL/pgvector, React, React Router, Vite, pytest/coverage, Ruff, Playwright and Prettier. Versions are in `requirements-lock.txt` and `frontend/package-lock.json`; upstream licences remain applicable. The UI uses optional Google Fonts (DM Sans and Manrope), with system-font fallbacks.
+
+Primary references for learning and implementation:
+- [FastAPI OAuth2/JWT](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/)
+- [Psycopg transactions](https://www.psycopg.org/psycopg3/docs/basic/transactions.html) and [COPY](https://www.psycopg.org/psycopg3/docs/basic/copy.html)
+- [PostgreSQL constraints](https://www.postgresql.org/docs/current/ddl-constraints.html)
+- [pgvector](https://github.com/pgvector/pgvector)
+- [React](https://react.dev/learn), [React Router](https://reactrouter.com/), [Vite](https://vite.dev/guide/)
+- [Docker Compose](https://docs.docker.com/compose/), [Playwright](https://playwright.dev/docs/intro)
+- [Ollama chat API](https://docs.ollama.com/api/chat) and [qwen3:1.7b](https://ollama.com/library/qwen3:1.7b)
+
+## Current limits
+
+Local demonstration, not a production multi-tenant service. Fixed resource population and simplified cloud settings; no real cloud operations. No public registration or password-reset UI. Login limiting is per API process. Tokens are not persisted across refresh. Region/idle remedies are plan-only. Audit is application-enforced and transactional, not an externally tamper-proof audit service. The schema reserves AI tables, but RAG/chat/agent evaluation, final runbook/slides and student walkthrough remain later phases. See `docs/verification.md` for actual evidence and outstanding environment checks.

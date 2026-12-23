@@ -1,10 +1,24 @@
+# Credentials and confidential assignment pack
 .env
 .env.*
 !.env.example
-.venv/
-node_modules/
-__pycache__/
 37_Aviral_Nirgun/
+
+# Regenerate full inventory; keep only the small sample and manifest
 data/bronze/*
 !data/bronze/sample.json
 !data/bronze/manifest.json
+
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+.coverage
+htmlcov/
+node_modules/
+test-results/
+playwright-report/

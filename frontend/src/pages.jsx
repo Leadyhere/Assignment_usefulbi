@@ -1,0 +1,978 @@
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { api, qs } from "./api";
+
+const number = (n) => new Intl.NumberFormat().format(n ?? 0);
+const label = (s) => s?.replaceAll("_", " ") || "—";
+function useData(path, revision = 0) {
+  const [data, setData] = useState(null),
+    [error, setError] = useState(""),
+    [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    api(path)
+      .then((d) => {
+        if (active) setData(d);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [path, revision]);
+  return { data, error, loading };
+}
+function Feedback({ state, children }) {
+  if (state.loading)
+    return (
+      <div className="state" role="status">
+        Loading workspace data…
+      </div>
+    );
+  if (state.error)
+    return (
+      <div className="error" role="alert">
+        {state.error}
+      </div>
+    );
+  return children;
+}
+function Heading({ eyebrow, title, description, action }) {
+  return (
+    <div className="page-heading">
+      <div>
+        <div className="eyebrow">{eyebrow}</div>
+        <h1>{title}</h1>
+        <p>{description}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+function Select({ label: caption, value, onChange, values }) {
+  return (
+    <label className="filter-label">
+      {caption}
+      <select
+        aria-label={caption}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">All {caption.toLowerCase()}</option>
+        {values.map((v) => (
+          <option key={v.value ?? v} value={v.value ?? v}>
+            {v.label ?? v}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+function Pager({ data, page, setPage }) {
+  const pages = Math.max(1, Math.ceil(data.total / data.page_size));
+  return (
+    <div className="pager">
+      <span>
+        {number(data.total)} results / Page {page} of {pages}
+      </span>
+      <div>
+        <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          Previous
+        </button>
+        <button disabled={page >= pages} onClick={() => setPage(page + 1)}>
+          Next
+        </button>
+      </div>
+    </div>
+  );
+}
+function Pill({ value }) {
+  return (
+    <span
+      className={
+        "pill " +
+        (value === "HIGH" || value === "FAIL" || value === "REJECTED"
+          ? "danger"
+          : value === "MEDIUM" || value === "PENDING"
+            ? "warning"
+            : "success")
+      }
+    >
+      {label(value)}
+    </span>
+  );
+}
+
+export function Login({ onLogin, expired }) {
+  const [username, setUsername] = useState("engineer"),
+    [password, setPassword] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await onLogin(username, password);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="login-shell">
+      <section className="login-story">
+        <div className="brand">
+          <span className="brand-mark">P</span>PolicyGuard
+        </div>
+        <div>
+          <div className="eyebrow">CLOUD GOVERNANCE, EXPLAINED</div>
+          <h1>
+            A clearer view.
+            <br />A considered decision.
+          </h1>
+          <p>
+            Understand your cloud posture, investigate policy violations, and
+            review every proposed change.
+          </p>
+          <div className="story-grid">
+            <span>30 days of history</span>
+            <span>12 policy checks</span>
+            <span>Human approval</span>
+          </div>
+        </div>
+        <small>
+          Built for fictional infrastructure. Every change is simulated.
+        </small>
+      </section>
+      <section className="login-panel">
+        <form onSubmit={submit}>
+          <div className="eyebrow">YOUR WORKSPACE</div>
+          <h2>Welcome back</h2>
+          <p>Sign in to review your cloud inventory.</p>
+          {expired && (
+            <div className="notice">
+              Your session expired. Please sign in again.
+            </div>
+          )}
+          {error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+          <label>
+            Username
+            <input
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+          <button className="primary full" disabled={busy}>
+            {busy ? "Signing in…" : "Sign in to workspace "}
+          </button>
+          <p className="hint">
+            Use your local engineer or approver credentials. Sessions stay in
+            memory and end on refresh.
+          </p>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+export function Dashboard() {
+  const [account, setAccount] = useState(""),
+    [team, setTeam] = useState(""),
+    [rule, setRule] = useState(""),
+    [group, setGroup] = useState("account");
+  const options = useData("/filters");
+  const state = useData(
+    "/posture?" + qs({ account, team, rule, group_by: group }),
+  );
+  const latest = state.data?.latest;
+  return (
+    <>
+      <Heading
+        eyebrow="POSTURE OVERVIEW"
+        title="Know where you stand."
+        description="Observed compliance across your synthetic cloud inventory."
+        action={
+          <Link className="primary" to="/violations">
+            Explore violations ↗
+          </Link>
+        }
+      />
+      <Feedback state={options}>
+        {options.data && (
+          <div className="filters">
+            <Select
+              label="Accounts"
+              value={account}
+              onChange={setAccount}
+              values={options.data.accounts}
+            />
+            <Select
+              label="Teams"
+              value={team}
+              onChange={setTeam}
+              values={options.data.teams}
+            />
+            <Select
+              label="Rules"
+              value={rule}
+              onChange={setRule}
+              values={options.data.rules.map((r) => ({
+                value: r.code,
+                label: r.title,
+              }))}
+            />
+            <button
+              onClick={() => {
+                setAccount("");
+                setTeam("");
+                setRule("");
+              }}
+            >
+              Reset filters
+            </button>
+          </div>
+        )}
+      </Feedback>
+      <Feedback state={state}>
+        {!latest ? (
+          <div className="state">No observations match these filters.</div>
+        ) : (
+          <>
+            <div className="stats">
+              <article className="stat feature">
+                <span>Compliance score</span>
+                <strong>
+                  {latest.score ?? "—"}
+                  <small>%</small>
+                </strong>
+                <p>Applicable checks passed</p>
+              </article>
+              <article className="stat">
+                <span>Failed checks</span>
+                <strong>{number(latest.failed)}</strong>
+                <p>Require investigation</p>
+              </article>
+              <article className="stat">
+                <span>Passed checks</span>
+                <strong>{number(latest.passed)}</strong>
+                <p>Meet the current policies</p>
+              </article>
+              <article className="stat">
+                <span>Snapshot date</span>
+                <strong className="date-stat">{latest.day}</strong>
+                <p>Simulated historical observation</p>
+              </article>
+            </div>
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                  <h2>Compliance over time</h2>
+                  <p>
+                    {state.data.trend.length} daily observations / equal-weight
+                    checks
+                  </p>
+                </div>
+                <span className="legend">
+                  <i />
+                  Pass rate
+                </span>
+              </div>
+              <div
+                className="chart"
+                role="img"
+                aria-label="Daily compliance percentages"
+              >
+                <div className="chart-scale">
+                  <span>100%</span>
+                  <span>50%</span>
+                  <span>0%</span>
+                </div>
+                <div className="bars">
+                  {state.data.trend.map((r, i) => (
+                    <div className="bar-column" key={r.day}>
+                      <div
+                        tabIndex="0"
+                        className="bar"
+                        style={{ height: `${r.score || 0}%` }}
+                        title={`${r.day}: ${r.score}%`}
+                        aria-label={`${r.day}: ${r.score}%`}
+                      >
+                        <span>{r.score}%</span>
+                      </div>
+                      <small>
+                        {i % 5 === 0 || i === state.data.trend.length - 1
+                          ? r.day.slice(8)
+                          : ""}
+                      </small>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="chart-caption">
+                {state.data.trend[0].day} — {latest.day}
+              </div>
+            </section>
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                  <h2>Where to focus</h2>
+                  <p>Latest snapshot, grouped for accountability</p>
+                </div>
+                <select
+                  aria-label="Group by"
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value)}
+                >
+                  <option value="account">By account</option>
+                  <option value="team">By team</option>
+                  <option value="rule">By rule</option>
+                </select>
+              </div>
+              <div className="group-list">
+                {state.data.groups.map((g) => (
+                  <div className="group-row" key={g.name}>
+                    <strong>{label(g.name)}</strong>
+                    <div className="progress">
+                      <span style={{ width: `${g.score || 0}%` }} />
+                    </div>
+                    <b>{g.score ?? "—"}%</b>
+                    <span>{number(g.failed)} failed</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <div className="notice">
+              Exceptions and simulated corrections never rewrite observed
+              compliance.
+            </div>
+          </>
+        )}
+      </Feedback>
+    </>
+  );
+}
+
+export function Violations() {
+  const options = useData("/filters");
+  const [values, setValues] = useState({}),
+    [page, setPage] = useState(1),
+    [selected, setSelected] = useState(null);
+  const state = useData("/violations?" + qs({ ...values, page }));
+  function change(k, v) {
+    setValues({ ...values, [k]: v });
+    setPage(1);
+  }
+  return (
+    <>
+      <Heading
+        eyebrow="INVESTIGATION"
+        title="Violation explorer"
+        description="Trace a failed check back to its resource and daily observation."
+      />
+      <div className="filters">
+        <label className="filter-label">
+          Search resource
+          <input
+            placeholder="Resource ID…"
+            value={values.search || ""}
+            onChange={(e) => change("search", e.target.value)}
+          />
+        </label>
+        <Select
+          label="Severity"
+          value={values.severity || ""}
+          onChange={(v) => change("severity", v)}
+          values={["HIGH", "MEDIUM", "LOW"]}
+        />
+        {options.data && (
+          <>
+            <Select
+              label="Accounts"
+              value={values.account || ""}
+              onChange={(v) => change("account", v)}
+              values={options.data.accounts}
+            />
+            <Select
+              label="Teams"
+              value={values.team || ""}
+              onChange={(v) => change("team", v)}
+              values={options.data.teams}
+            />
+            <Select
+              label="Rules"
+              value={values.rule || ""}
+              onChange={(v) => change("rule", v)}
+              values={options.data.rules.map((r) => ({
+                value: r.code,
+                label: r.title,
+              }))}
+            />
+            <Select
+              label="Dates"
+              value={values.snapshot_date || ""}
+              onChange={(v) => change("snapshot_date", v)}
+              values={options.data.dates}
+            />
+            <Select
+              label="Types"
+              value={values.type || ""}
+              onChange={(v) => change("type", v)}
+              values={options.data.types || []}
+            />
+            <Select
+              label="Regions"
+              value={values.region || ""}
+              onChange={(v) => change("region", v)}
+              values={options.data.regions || []}
+            />
+          </>
+        )}
+        <button
+          onClick={() => {
+            setValues({});
+            setPage(1);
+          }}
+        >
+          Reset
+        </button>
+      </div>
+      {options.error && <div className="error">{options.error}</div>}
+      <Feedback state={state}>
+        {state.data && (
+          <section className="panel table-panel">
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Resource / account</th>
+                    <th>Policy</th>
+                    <th>Severity</th>
+                    <th>Team</th>
+                    <th>Observed</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.data.items.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <strong>{r.resource_id}</strong>
+                        <small>
+                          {r.account} / {r.region}
+                        </small>
+                      </td>
+                      <td>
+                        {r.title}
+                        <small>{r.rule_code}</small>
+                      </td>
+                      <td>
+                        <Pill value={r.severity} />
+                      </td>
+                      <td>{r.team || "Unassigned"}</td>
+                      <td>{r.snapshot_date}</td>
+                      <td>
+                        <button onClick={() => setSelected(r)}>Review </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!state.data.total && (
+              <div className="state">No violations match your filters.</div>
+            )}
+            <Pager data={state.data} page={page} setPage={setPage} />
+          </section>
+        )}
+      </Feedback>
+      {selected && (
+        <DraftPanel resource={selected} close={() => setSelected(null)} />
+      )}
+    </>
+  );
+}
+
+function DraftPanel({ resource: r, close }) {
+  const [kind, setKind] = useState("FIX"),
+    [value, setValue] = useState(""),
+    [note, setNote] = useState(""),
+    [owner, setOwner] = useState(r.owner || ""),
+    [controls, setControls] = useState(""),
+    [days, setDays] = useState(7),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [saved, setSaved] = useState(null);
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    const start = new Date();
+    try {
+      const result = await api(`/remediations/${r.id}/draft`, {
+        method: "POST",
+        body: JSON.stringify({
+          kind,
+          note,
+          value,
+          owner,
+          controls,
+          ...(kind === "EXCEPTION"
+            ? {
+                valid_from: start.toISOString(),
+                valid_until: new Date(
+                  start.getTime() + Number(days) * 86400000,
+                ).toISOString(),
+              }
+            : {}),
+        }),
+      });
+      setSaved(result);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="overlay" onClick={close}>
+      <section
+        className="drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Review violation"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="panel-heading">
+          <h2>Review violation</h2>
+          <button aria-label="Close review" onClick={close}>
+            ×
+          </button>
+        </div>
+        <Pill value={r.severity} />
+        <h3>{r.title}</h3>
+        <p className="mono">{r.resource_id}</p>
+        <dl>
+          <dt>Owner</dt>
+          <dd>{r.owner || "Missing"}</dd>
+          <dt>Environment</dt>
+          <dd>{r.environment || "Missing"}</dd>
+          <dt>Encrypted</dt>
+          <dd>{String(r.encrypted)}</dd>
+          <dt>Public access</dt>
+          <dd>{String(r.public_access)}</dd>
+          <dt>Last used</dt>
+          <dd>{r.last_used}</dd>
+        </dl>
+        {saved ? (
+          <div className="success-box">
+            <h3>Proposal #{saved.id} submitted</h3>
+            <p>
+              Awaiting an independent approver. Original observations remain
+              unchanged.
+            </p>
+            <Link to="/remediations" onClick={close}>
+              Open remediations{" "}
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={submit}>
+            <div className="notice">
+              Policy-based proposal. AI generation will be added in the agent
+              phase.
+            </div>
+            <label>
+              Request type
+              <select value={kind} onChange={(e) => setKind(e.target.value)}>
+                <option value="FIX">Simulated fix</option>
+                <option value="EXCEPTION">Temporary exception</option>
+              </select>
+            </label>
+            {kind === "FIX" ? (
+              <label>
+                Confirmed tag value (for tag corrections)
+                <input
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                  placeholder="Leave empty for configuration fixes"
+                  maxLength={120}
+                />
+              </label>
+            ) : (
+              <>
+                <label>
+                  Responsible owner
+                  <input
+                    required
+                    value={owner}
+                    onChange={(e) => setOwner(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Compensating controls
+                  <textarea
+                    required
+                    value={controls}
+                    onChange={(e) => setControls(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Duration in days
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    max="30"
+                    value={days}
+                    onChange={(e) => setDays(e.target.value)}
+                  />
+                </label>
+              </>
+            )}
+            <label>
+              Reason / review notes
+              <textarea
+                required={kind === "EXCEPTION"}
+                maxLength={2000}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+            {error && (
+              <div className="error" role="alert">
+                {error}
+              </div>
+            )}
+            <button className="primary full" disabled={busy}>
+              {busy ? "Submitting…" : "Submit for human review"}
+            </button>
+          </form>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export function Workflow({ user, approvals = false }) {
+  const [status, setStatus] = useState(approvals ? "PENDING" : ""),
+    [page, setPage] = useState(1),
+    [revision, setRevision] = useState(0),
+    [selected, setSelected] = useState(null);
+  useEffect(() => {
+    setStatus(approvals ? "PENDING" : "");
+    setPage(1);
+    setSelected(null);
+  }, [approvals]);
+  const state = useData("/remediations?" + qs({ status, page }), revision);
+  return (
+    <>
+      <Heading
+        eyebrow="HUMAN OVERSIGHT"
+        title={approvals ? "Approval queue" : "Remediation workspace"}
+        description="Review proposed changes, policy evidence and the complete decision history."
+      />
+      <div className="filters">
+        <Select
+          label="Status"
+          value={status}
+          onChange={(v) => {
+            setStatus(v);
+            setPage(1);
+          }}
+          values={["PENDING", "EXECUTED_SIMULATED", "GRANTED", "REJECTED"]}
+        />
+        <button onClick={() => setRevision(revision + 1)}>Refresh</button>
+      </div>
+      <Feedback state={state}>
+        {state.data && (
+          <section className="panel table-panel">
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Request</th>
+                    <th>Policy</th>
+                    <th>Requested by</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.data.items.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <strong>
+                          #{r.id} / {r.kind}
+                        </strong>
+                        <small>{r.proposal.source}</small>
+                      </td>
+                      <td>{label(r.rule_code)}</td>
+                      <td>{r.requester}</td>
+                      <td>
+                        <Pill value={r.status} />
+                        {r.status === "GRANTED" && (
+                          <small>
+                            {r.exception_active
+                              ? "Active exception"
+                              : "Not currently active"}
+                          </small>
+                        )}
+                      </td>
+                      <td>{new Date(r.created_at).toLocaleDateString()}</td>
+                      <td>
+                        <button onClick={() => setSelected(r.id)}>Open </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!state.data.total && (
+              <div className="state">
+                No requests here yet. Submit a proposal from the violation
+                explorer.
+              </div>
+            )}
+            <Pager data={state.data} page={page} setPage={setPage} />
+          </section>
+        )}
+      </Feedback>
+      {selected && (
+        <ReviewPanel
+          id={selected}
+          user={user}
+          close={() => setSelected(null)}
+          changed={() => setRevision(revision + 1)}
+        />
+      )}
+    </>
+  );
+}
+
+function ReviewPanel({ id, user, close, changed }) {
+  const [revision, setRevision] = useState(0),
+    [reason, setReason] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  const state = useData(`/remediations/${id}`, revision);
+  const r = state.data;
+  async function decide(action) {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/remediations/${id}/${action}`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      });
+      setRevision(revision + 1);
+      changed();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="overlay" onClick={close}>
+      <section
+        className="drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Proposal review"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="panel-heading">
+          <h2>Proposal #{id}</h2>
+          <button aria-label="Close proposal" onClick={close}>
+            ×
+          </button>
+        </div>
+        <Feedback state={state}>
+          {r && (
+            <>
+              <Pill value={r.status} />
+              <h3>{r.proposal.summary}</h3>
+              <p>{r.proposal.note || "No additional notes."}</p>
+              {r.proposal.value && (
+                <p>
+                  <strong>Confirmed value:</strong> {r.proposal.value}
+                </p>
+              )}
+              {r.kind === "EXCEPTION" && (
+                <dl>
+                  <dt>Owner</dt>
+                  <dd>{r.proposal.owner}</dd>
+                  <dt>Controls</dt>
+                  <dd>{r.proposal.controls}</dd>
+                  <dt>Valid until</dt>
+                  <dd>{r.proposal.valid_until}</dd>
+                </dl>
+              )}
+              <h3>Policy evidence</h3>
+              {r.citations.map((c) => (
+                <blockquote key={c.section}>
+                  <strong>
+                    {c.document_id} / {c.section} / revision {c.source_revision}
+                  </strong>
+                  <p>{c.excerpt}</p>
+                </blockquote>
+              ))}
+              {r.simulation_result && (
+                <div className="success-box">
+                  <h3>Simulated outcome</h3>
+                  {r.simulation_result.mode === "plan_only" ? (
+                    <p>{r.simulation_result.message}</p>
+                  ) : (
+                    <p>
+                      Snapshot score: {r.simulation_result.before_score}%
+                      projected {r.simulation_result.projected_score}%.
+                      Historical results unchanged.
+                    </p>
+                  )}
+                </div>
+              )}
+              <h3>Audit history</h3>
+              <ol className="audit">
+                {r.audit.map((a) => (
+                  <li key={a.id}>
+                    <strong>{label(a.action)}</strong>
+                    <small>
+                      {a.username} / {new Date(a.occurred_at).toLocaleString()}
+                    </small>
+                    <p>{a.reason}</p>
+                  </li>
+                ))}
+              </ol>
+              {r.status === "PENDING" &&
+                (user.role === "approver" && user.id !== r.requested_by ? (
+                  <>
+                    <label>
+                      Decision reason
+                      <textarea
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        maxLength={2000}
+                      />
+                    </label>
+                    {error && <div className="error">{error}</div>}
+                    <div className="actions">
+                      <button
+                        disabled={busy || !reason.trim()}
+                        onClick={() => decide("reject")}
+                      >
+                        Reject
+                      </button>
+                      <button
+                        className="primary"
+                        disabled={busy || !reason.trim()}
+                        onClick={() => decide("approve")}
+                      >
+                        {busy
+                          ? "Saving…"
+                          : r.kind === "EXCEPTION"
+                            ? "Grant exception"
+                            : "Approve simulation"}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="notice">
+                    An independent approver must decide this request.
+                  </div>
+                ))}
+            </>
+          )}
+        </Feedback>
+      </section>
+    </div>
+  );
+}
+
+export function Quality() {
+  const [page, setPage] = useState(1),
+    [passed, setPassed] = useState("");
+  const state = useData("/quality?" + qs({ page, passed }));
+  return (
+    <>
+      <Heading
+        eyebrow="PIPELINE CONFIDENCE"
+        title="Data quality"
+        description="Persisted checks separate malformed inputs from valid policy violations."
+      />
+      <div className="filters">
+        <Select
+          label="Results"
+          value={passed}
+          onChange={(v) => {
+            setPassed(v);
+            setPage(1);
+          }}
+          values={[
+            { value: "true", label: "Passed" },
+            { value: "false", label: "Failed" },
+          ]}
+        />
+      </div>
+      <Feedback state={state}>
+        {state.data && (
+          <section className="panel table-panel">
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Snapshot</th>
+                    <th>Check</th>
+                    <th>Result</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {state.data.items.map((r) => (
+                    <tr key={r.id}>
+                      <td>{r.snapshot_date}</td>
+                      <td>{label(r.check_name)}</td>
+                      <td>
+                        <Pill value={r.passed ? "PASS" : "FAIL"} />
+                      </td>
+                      <td>{r.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!state.data.total && (
+              <div className="state">
+                No quality results match these filters.
+              </div>
+            )}
+            <Pager data={state.data} page={page} setPage={setPage} />
+          </section>
+        )}
+      </Feedback>
+    </>
+  );
+}
