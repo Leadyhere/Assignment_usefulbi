@@ -106,7 +106,7 @@ Shared colors, spacing, table scrolling, cards, chart bars and responsive breakp
 
 ### Containers, tests and CI
 
-Each runtime has a Dockerfile. Compose starts database, API and frontend; the pipeline is an explicit one-shot `data` profile. Database data persists in a named volume. `docker compose down` stops services; **do not use `down -v` unless deliberately deleting the database**.
+Each runtime has a Dockerfile. Compose starts database, API and frontend; the pipeline is an explicit one-shot `data` profile. Database data persists in a named volume. Container-generated Bronze uses its own named volume, avoiding Linux host UID mismatches. `docker compose down` stops services; **do not use `down -v` unless deliberately deleting the database**.
 
 Python tests cover generator determinism, positive/negative cases for each rule, score/quality boundaries, auth, independent approval, transaction rollback, concurrency and exception validation. Integration fixtures create temporary users/proposals and remove their own records. The browser test exercises a real engineer-to-approver flow and leaves one clearly named simulated demo approval. It checks desktop and mobile sizes and browser runtime errors.
 
@@ -134,3 +134,7 @@ CI uses a disposable PostgreSQL service and intentionally disposable test creden
 10. Explain which parts still need RAG/agent implementation. A policy excerpt in a manual draft is not proof of model reasoning or retrieval evaluation.
 
 Record student answers and unresolved questions here after the walkthrough; none are marked understood yet.
+
+## CI follow-up (24 December 2026)
+
+The initial hosted browser test selected a Rules field while React was still leaving the overview page. The test now waits for the destination heading before interacting, and Playwright manages API/UI readiness. This distinguishes navigation completion from a completed click. Python/data/build checks passed in that run. Full CI is rechecked after this change; no assertion is removed to hide the failure.

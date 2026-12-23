@@ -50,15 +50,6 @@ jobs:
       - name: Browser integration
         run: |
           python -m backend.auth
-          python -m uvicorn backend.main:app --host 127.0.0.1 > /tmp/policyguard-api.log 2>&1 &
-          api_pid=$!
-          npm --prefix frontend run dev > /tmp/policyguard-ui.log 2>&1 &
-          ui_pid=$!
-          trap 'kill "$api_pid" "$ui_pid" 2>/dev/null || true' EXIT
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8000/health && curl -fsS http://127.0.0.1:5173/ > /dev/null; then break; fi
-            sleep 1
-          done
           cd frontend
           npx playwright test
       - uses: actions/upload-artifact@v4

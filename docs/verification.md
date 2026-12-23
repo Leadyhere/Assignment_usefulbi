@@ -24,7 +24,7 @@ The browser test left one clearly labelled simulated approval using seeded demo 
 
 ## Hosted and environment checks
 
-GitHub initial repository commit was created through the authorized connector. Full source publication and hosted Actions verification are being finalized; this paragraph must be updated with the observed result.
+Source published at commit 3d0464129436542d94a497c8129fdf0b534ffb3d. First Actions run51364985643 passed installation, lint, complete data generation/loading/rerun, Python tests and React build, but browser verification failed: the test selected the previous page's Rules control before SPA navigation completed. The test now waits for the Violation explorer heading, and Playwright manages server readiness. A follow-up CI run is pending. Container pipeline storage was also changed to a named Bronze volume to avoid Linux bind-mount ownership problems.
 
 The tool session cannot access the local Docker engine named pipe. It can access the already-running PostgreSQL database and run API/UI processes. Full local image builds/Compose startup are therefore not claimed. CI includes actual image builds and a complete Compose smoke test to verify on its runner; this is distinct from measuring clean-clone startup on the user's 8 GB laptop.
 
