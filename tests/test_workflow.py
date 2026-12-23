@@ -170,6 +170,18 @@ def test_exception_and_validation(accounts):
         c.post(f"/remediations/{v['id']}/draft", headers=t[0], json=body).status_code
         == 422
     )
+    for changes in [
+        {"valid_until": now.isoformat()},
+        {"valid_until": (now - timedelta(seconds=1)).isoformat()},
+        {"valid_until": (now + timedelta(days=1)).replace(tzinfo=None).isoformat()},
+        {"valid_until": (now + timedelta(days=1)).isoformat(), "controls": " "},
+    ]:
+        assert (
+            c.post(
+                f"/remediations/{v['id']}/draft", headers=t[0], json={**body, **changes}
+            ).status_code
+            == 422
+        )
 
 
 def test_invalid_simulation_rolls_back_and_expired_token(accounts):
@@ -228,3 +240,48 @@ def test_concurrent_decisions_have_one_winner(accounts):
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(act, range(2))) == [200, 409]
     assert len(c.get(f"/remediations/{r['id']}", headers=t[0]).json()["audit"]) == 2
+
+
+def test_input_boundaries_and_empty_results(accounts):
+    c, t, _ = accounts
+    for path in [
+        "/violations/999999999999999999999999999",
+        "/remediations/999999999999999999999999999",
+        "/violations?page=999999999999999999999999999",
+        "/quality?page=999999999999999999999999999",
+        "/remediations?page=999999999999999999999999999",
+        "/violations?page=0",
+        "/violations?severity=INVALID",
+        "/violations?snapshot_date=not-a-date",
+    ]:
+        assert c.get(path, headers=t[0]).status_code == 422, path
+    result = c.get("/violations?search=no-such-synthetic-resource", headers=t[0]).json()
+    assert result["items"] == [] and result["total"] == 0
+    result = c.get("/posture?account=no-such-account", headers=t[0]).json()
+    assert result == {"latest": None, "trend": [], "groups": [], "group_by": "account"}
+
+
+def test_tag_simulation_has_consistent_copy(accounts):
+    c, t, _ = accounts
+    v = c.get("/violations?rule=ENV_ALLOWED&page_size=1", headers=t[0]).json()["items"][
+        0
+    ]
+    r = c.post(
+        f"/remediations/{v['id']}/draft",
+        headers=t[0],
+        json={"kind": "FIX", "value": " DEVELOPMENT "},
+    ).json()
+    response = c.post(
+        f"/remediations/{r['id']}/approve",
+        headers=t[1],
+        json={"reason": "Verify normalized copy"},
+    )
+    assert response.status_code == 200
+    simulation = response.json()["simulation_result"]
+    assert simulation["after"]["environment"] == "development"
+    assert simulation["after"]["tags"]["environment"] == "development"
+    assert simulation["before"]["environment"] == v["environment"]
+    assert (
+        c.get(f"/violations/{v['id']}", headers=t[0]).json()["environment"]
+        == v["environment"]
+    )

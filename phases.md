@@ -67,3 +67,7 @@ Status: phases 1-2 baseline complete; phases 4-6 implemented and locally verifie
 ## Accelerated delivery checkpoint - 23 December 2026
 
 User requested phases 3-6 today. Data, backend and UI were implemented together and tested. RAG chat and model-selected tool execution remain phases 7-8; manual policy-based drafts are not relabelled as agents. See docs/verification.md for current checks and limitations. Older phase-history entries below/above describe past states and are superseded by this checkpoint.
+
+24 December final checkpoint: phases4-6 implemented and verified; hosted setup/full CI passed on main441cc494, run51425364128. Ollama smoke test already passed. Local Git metadata synchronization still requires the user terminal because this session cannot write.git; commands are in README. Proceed to phase7 RAG after this checkpoint.
+
+24 December audit: phase6 regression fixes and edge-case checks completed locally (47 Python tests,86.97% coverage, expanded browser flow, HTTP smoke). Fresh hosted Docker/CI verification is the remaining merge gate for this audit. Phase7 remains scheduled for tomorrow; do not start it during this audit.
