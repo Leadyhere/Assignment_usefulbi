@@ -1,8 +1,8 @@
 # PolicyGuard - Project phases
 
-Last updated: 23 December 2026 (Asia/Kolkata).
+Last updated: 24 December 2026 (Asia/Kolkata).
 
-Status: phases 1-2 baseline complete; phases 4-6 implemented and locally verified on 23 December. Phase 3 model/Python/Git remote setup works; hosted CI and full container verification passed at the documented checkpoint; final revision checks are tracked in Actions. Student teaching is deferred at the user's request. Later AI/evaluation/submission phases remain in scope.
+Status: phases 1-9 implemented; latest local Python, RAG, agent and UI checks are recorded in docs/verification.md. Current-revision CI and phase10 deliverables remain. Student teaching is deferred at the user's request.
 
 ## Planned phases
 
@@ -14,9 +14,9 @@ Status: phases 1-2 baseline complete; phases 4-6 implemented and locally verifie
 | 4. Data and policy rules | Bronze/Silver/Gold, twelve rules, quality and scores | Completed 23 | 90,000 Silver rows; 1,080,000 checks; 270 quality results; identical score checksum on rerun; positive/negative tests per rule | Implemented and locally verified |
 | 5. Backend and database | Auth, APIs, schema, simulation/approval and audit | Completed 23 | Thirteen tables; JWT roles; independent approval; rollback/concurrency tests; 45 tests, 86% backend coverage | Implemented and locally verified |
 | 6. Frontend | Login, dashboard/trend, violations, remediations, approvals, quality | Completed 23 | Production build and real browser engineer-to-approver flow passed; desktop 1280 and mobile 375 tested | Implemented and locally verified |
-| 7. Policy chatbot (RAG) | Write/review the three synthetic policy documents; implement chunking, local embeddings, vector retrieval, provider configuration, cited answers and unsupported-question handling | 26-27 | Source-grounded answers, documented retrieval choices and evaluation questions ready | Not started |
-| 8. Remediation agent | Add model-selected tools, bounded multi-step runs, stored traces, drafts, exception requests, human approval/rejection and simulated outcomes | 27 | One complete end-to-end flow; agent cannot approve itself; trace and audit visible | Not started |
-| 9. Integration and evaluation | Close integration gaps, run full tests, RAG evaluation, citation checks, coverage, Git-history secret check and clean-clone startup test | 29 | At least 60% backend line coverage; 15+ RAG questions with 3+ unanswerable; 10-run citation sample; final gaps tracked | Not started |
+| 7. Policy chatbot (RAG) | Write/review the three synthetic policy documents; implement chunking, local embeddings, vector retrieval, provider configuration, cited answers and unsupported-question handling | 26-27 | Source-grounded answers, documented retrieval choices and evaluation questions ready | Implemented; 18-question evaluation passed; student review pending |
+| 8. Remediation agent | Add model-selected tools, bounded multi-step runs, stored traces, drafts, exception requests, human approval/rejection and simulated outcomes | 27 | One complete end-to-end flow; agent cannot approve itself; trace and audit visible | Implemented; 10/10 local sampled citations valid |
+| 9. Integration and evaluation | Close integration gaps, run full tests, RAG evaluation, citation checks, coverage, Git-history secret check and clean-clone startup test | 29 | At least 60% backend line coverage; 15+ RAG questions with 3+ unanswerable; 10-run citation sample; final gaps tracked | Local tests/evaluation pass; current CI and 8 GB clean-clone pending |
 | 10. Final documents and submission | Finish README, Word runbook and 8-12-slide PowerPoint using supplied templates; screenshots, rehearsal, final CI, reviewer access and submission | 30-31 | Verified final revision, reproducible setup, measured results, 15-minute demo and all three deliverables | Not started |
 
 ## Work that continues across phases
@@ -80,3 +80,4 @@ Phase 7: local policy RAG implemented; verify live cited answer, frontend and CI
 
 25 December: phases8-9 implementation in progress. Agent live local smoke passed, 15/15 RAG evaluation and three abstentions, 53 Python tests passing before final new review tests; browser workflow passed. Await final CI and Docker run before marking complete. Phase10 deliverables next.
 
+25 December delivery: phases8-9 code merged after full green PR CI. Main post-merge run51587365024 pending; deep testing requested next, then phase10 documentation/submission. The evaluation report is docs/rag_evaluation.json. Optional Groq review requires private key and has no live result.

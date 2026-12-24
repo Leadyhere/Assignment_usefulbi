@@ -1,0 +1,182 @@
+[
+  {
+    "rule": "BUCKET_ENCRYPTION",
+    "run_id": 36,
+    "proposal_id": 125,
+    "status": "PENDING",
+    "citation_valid": true,
+    "sections": [
+      "GOV-01"
+    ],
+    "tools": [
+      "search_policy",
+      "get_violation",
+      "get_resource",
+      "review_candidate",
+      "draft_remediation"
+    ],
+    "seconds": 4.03
+  },
+  {
+    "rule": "VOLUME_ENCRYPTION",
+    "run_id": 37,
+    "proposal_id": 126,
+    "status": "PENDING",
+    "citation_valid": true,
+    "sections": [
+      "GOV-02"
+    ],
+    "tools": [
+      "get_violation",
+      "search_policy",
+      "get_resource",
+      "review_candidate",
+      "draft_remediation"
+    ],
+    "seconds": 3.07
+  },
+  {
+    "rule": "BUCKET_PRIVATE",
+    "run_id": 38,
+    "proposal_id": 128,
+    "status": "PENDING",
+    "citation_valid": true,
+    "sections": [
+      "GOV-03"
+    ],
+    "tools": [
+      "search_policy",
+      "get_violation",
+      "get_resource",
+      "review_candidate",
+      "draft_remediation"
+    ],
+    "seconds": 3.74
+  },
+  {
+    "rule": "REGION_ALLOWED",
+    "run_id": 39,
+    "proposal_id": 132,
+    "status": "PENDING",
+    "citation_valid": true,
+    "sections": [
+      "GOV-04"
+    ],
+    "tools": [
+      "search_policy",
+      "get_violation",
+      "get_resource",
+      "review_candidate",
+      "draft_remediation"
+    ],
+    "seconds": 3.79
+  },
+  {
+    "rule": "IDLE_LIMIT",
+    "run_id": 40,
+    "proposal_id": 134,
+    "status": "PENDING",
+    "citation_valid": true,
+    "sections": [
+      "GOV-05"
+    ],
+    "tools": [
+      "search_policy",
+      "get_violation",
+      "get_resource",
+      "review_candidate",
+      "draft_remediation"
+    ],
+    "seconds": 2.3
+  },
+  {
+    "rule": "OWNER_REQUIRED",
+    "run_id": 41,
+    "proposal_id": 136,
+    "status": "PENDING",
+    "citation_valid": true,
+    "sections": [
+      "TAG-01"
+    ],
+    "tools": [
+      "search_policy",
+      "get_violation",
+      "get_resource",
+      "review_candidate",
+      "draft_remediation"
+    ],
+    "seconds": 3.64
+  },
+  {
+    "rule": "TEAM_REQUIRED",
+    "run_id": 42,
+    "proposal_id": 139,
+    "status": "PENDING",
+    "citation_valid": true,
+    "sections": [
+      "TAG-02"
+    ],
+    "tools": [
+      "search_policy",
+      "get_violation",
+      "get_resource",
+      "review_candidate",
+      "draft_remediation"
+    ],
+    "seconds": 3.5
+  },
+  {
+    "rule": "ENV_REQUIRED",
+    "run_id": 44,
+    "proposal_id": 140,
+    "status": "PENDING",
+    "citation_valid": true,
+    "sections": [
+      "TAG-03"
+    ],
+    "tools": [
+      "search_policy",
+      "get_violation",
+      "get_resource",
+      "review_candidate",
+      "draft_remediation"
+    ],
+    "seconds": 3.47
+  },
+  {
+    "rule": "ENV_ALLOWED",
+    "run_id": 46,
+    "proposal_id": 142,
+    "status": "PENDING",
+    "citation_valid": true,
+    "sections": [
+      "TAG-04"
+    ],
+    "tools": [
+      "search_policy",
+      "get_violation",
+      "get_resource",
+      "review_candidate",
+      "draft_remediation"
+    ],
+    "seconds": 2.31
+  },
+  {
+    "rule": "COST_CENTER_REQUIRED",
+    "run_id": 48,
+    "proposal_id": 143,
+    "status": "PENDING",
+    "citation_valid": true,
+    "sections": [
+      "TAG-05"
+    ],
+    "tools": [
+      "search_policy",
+      "get_violation",
+      "get_resource",
+      "review_candidate",
+      "draft_remediation"
+    ],
+    "seconds": 2.2
+  }
+]

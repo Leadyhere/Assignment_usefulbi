@@ -41,4 +41,3 @@ def test_concurrent_agent_slot_rejects(monkeypatch):
         assert exc.value.status_code == 429
     finally:
         agent.SLOT.release()
-

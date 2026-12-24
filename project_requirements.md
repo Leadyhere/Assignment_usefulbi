@@ -1,7 +1,7 @@
 # PolicyGuard - Project requirements
 
-Last updated: 23 December 2026.
-Status: requirements baseline and verification checklist complete. This means the specification is documented, not that all features are implemented. Phases 4-6 are implemented and locally verified; AI phases and final hosted/container verification remain separate.
+Last updated: 24 December 2026.
+Status: phases 1-9 implemented. The 24 December deep audit found 58 passing Python tests, 82.33% backend coverage, 18/18 local RAG evaluation answers, 15/15 retrieval hit@3 and 10/10 real agent samples with valid policy citations. Current revision CI and final documents remain pending; see docs/verification.md.
 
 ## 1. Problem, users and scope
 
@@ -21,9 +21,9 @@ PolicyGuard checks fictional cloud inventory against governance policies, shows 
 | FR-M02 | Bronze raw snapshots, Silver normalized resources, Gold daily rule results and compliance scores | Trace sample resource through all layers; API consumes Gold | Complete: typed Silver, Gold results/counts and reproducible score |
 | FR-M03 | At least 12 rules spanning tags, encryption, public access, idle and region restrictions | Rule catalog, applicability, positive/negative tests and matching written policy | Implemented: 24 rule cases pass |
 | FR-M04 | Dashboard grouped by account, team and rule with trend | Filters and 30-day chart use actual pipeline results | Browser verified |
-| FR-M05 | RAG over student-written cloud governance policy, tagging standard and exception procedure | Retrieved passages, citations and evaluation | Pending |
-| FR-M06 | Remediation agent drafts fix steps or exception requests | Real bounded multi-step model/tool execution and trace | Pending |
-| FR-M07 | Officer approval before Executed (simulated) or Granted | Backend role/transition tests and audit records | Manual workflow verified; agent integration later |
+| FR-M05 | RAG over student-written cloud governance policy, tagging standard and exception procedure | Retrieved passages, citations and evaluation | Implemented; student must review AI-assisted policy drafts; 18/18 evaluation |
+| FR-M06 | Remediation agent drafts fix steps or exception requests | Real bounded multi-step model/tool execution and trace | Implemented; ten real local citation samples passed |
+| FR-M07 | Officer approval before Executed (simulated) or Granted | Backend role/transition tests and audit records | Implemented for manual and agent drafts; independent approval tested |
 
 ## 3. Frontend checklist (assignment section 6.1)
 
@@ -31,7 +31,7 @@ PolicyGuard checks fictional cloud inventory against governance policies, shows 
 - [x] Compliance dashboard, violation explorer, remediation workspace and approval view. Approval can be a separately routed view reusing the workflow page component.
 - [x] Role-aware navigation; only approvers see approval controls.
 - [x] Charts, search, multiple filters and paginated lists.
-- [ ] Conversational panel displays answer, citations and agent tool trace.
+- [x] Conversational panel displays answer, citations and agent tool trace.
 - [x] Loading, empty and error states on every data view.
 - [x] Responsive checks at 375 px and 1280 px.
 - [x] API base URL comes from environment configuration.
@@ -39,8 +39,8 @@ PolicyGuard checks fictional cloud inventory against governance policies, shows 
 ## 4. Backend and database checklist (sections 6.2-6.3)
 
 - [x] FastAPI, routers per domain, Pydantic input/output schemas and service-layer business logic.
-- [ ] Baseline endpoints: GET /posture?account=, GET /violations?rule=, POST /remediations/{violation_id}/draft, POST /chat and POST /remediations/{id}/approve.
-- [ ] Add token/login, rejection, draft/trace listing and quality-result endpoints as needed. Detailed contracts belong in architecture.md.
+- [x] Baseline endpoints: posture, violations, remediation draft, chat and approval; see OpenAPI for implemented paths.
+- [x] Token/login, rejection, draft/trace listing and quality-result endpoints; detailed contracts in architecture.md.
 - [x] OAuth2 password flow with JWT; standard-user and approver roles.
 - [x] Server-side authorization on every protected endpoint; 401 without valid authentication and 403 for the wrong role.
 - [x] Consistent errors through a global handler; structured JSON logs with request IDs.
@@ -49,7 +49,7 @@ PolicyGuard checks fictional cloud inventory against governance policies, shows 
 - [x] Additional persisted quality results, policy chunks/vectors and agent-run traces as needed.
 - [x] Primary/foreign keys, NOT NULL/CHECK constraints and indexes on common filters.
 - [x] SQL initialization or migrations recreate schema; seed reference data and demo users.
-- [ ] pgvector embeddings, or an explicitly documented alternative vector store.
+- [x] pgvector embeddings with local Ollama all-minilm; index after policy edits.
 - [x] Every approval, rejection and status change records authenticated user and timestamp.
 - [x] Approval transition and corresponding audit write are transactional; agent cannot bypass permissions.
 - [x] No credentials or raw sensitive content in logs.
@@ -74,18 +74,18 @@ Proposed rule catalog: owner, team, environment, valid environment value, cost c
 
 ## 6. RAG and agent checklist (sections 6.5-6.6)
 
-- [ ] Three student-written documents: governance policy, tagging standard and exception procedure.
-- [ ] Document chunking strategy/size, local embedding model, vector storage, top-k and metadata filters.
-- [ ] Generation uses only retrieved context; answers display document/section/record identifiers.
-- [ ] Unsupported questions receive a clear not-found response.
-- [ ] Evaluate at least 15 questions including at least three unanswerable; report retrieval hit rate and answer correctness using a documented method.
-- [ ] Handle example questions about production tags, public website buckets and exception duration.
-- [ ] Use LangGraph or equivalent for genuine model-selected tools; no single-call chatbot substitute.
-- [ ] Tools include get_violation, get_resource, search_policy and draft_remediation. Model chooses among at least three tools, including database and retrieval.
-- [ ] Maximum steps and timeout, allowlisted validated tools, tool-failure reporting and bounded requests.
-- [ ] Store tool names, inputs, outputs and final recommendations per run. Display trace in app/logs; hidden model reasoning is not required.
-- [ ] Agent only creates drafts/pending records; approval remains in authenticated backend logic.
-- [ ] Both remediation and exception routes require approval; all resource-changing effects are simulated.
+- [ ] Three policy documents drafted with AI assistance; student review and authorship explanation still required.
+- [x] Heading-based chunks, local all-minilm embeddings, pgvector, top-k and document filter documented.
+- [x] Answers use selected source sentences and section/document/revision citation; no free-form unsupported claims displayed.
+- [x] Unsupported questions receive a clear not-found response.
+- [x] 18 questions, 15 supported retrieval hit@3, 18 correct/source-valid and three unsupported abstentions in local evaluation.
+- [x] Three example questions about production tags, public website buckets and exception duration tested.
+- [x] Equivalent bounded model-selected tool loop, with server-controlled arguments and deterministic final remaining choice.
+- [x] get_violation, get_resource, search_policy and draft_remediation, including database and retrieval.
+- [x] Maximum steps/timeout, allowlist, validation and error traces.
+- [x] Persist tool names, inputs, outputs and recommendation; display trace in app.
+- [x] Agent only creates drafts/pending records; approval remains in authenticated backend logic.
+- [x] Remediation and exception routes require independent approval; all effects simulated.
 
 ## 7. DevOps, responsible AI and learning checklist
 
@@ -109,17 +109,17 @@ Proposed rule catalog: owner, team, environment, valid environment value, cost c
 |---|---|---|
 | AC-01 | Positive and negative case per rule | 24 cases pass; broader function tests included |
 | AC-02 | Identical compliance across repeated runs | Verified identical posture checksum; loaded0/skipped30 |
-| AC-03 | All ten sampled remediation outputs have at least one valid policy citation | Pending |
+| AC-03 | All ten sampled remediation outputs have at least one valid policy citation | 10/10 real local model runs; see docs/agent_sample.json |
 | AC-04 | Non-approver403 and approved audit | Verified API integration and browser workflow |
 | AC-05 | Thirty-day trend | Verified API and real browser |
 | AC-06 | IAM policy used has zero write/delete actions; include evidence in runbook | Local-only: no IAM policy used; document this and a read-only reference policy, without claiming an AWS test |
 | AC-07 | Clean clone starts via documented Compose steps within 30 minutes on 8 GB RAM, excluding model download | Pending |
 | AC-08 | Final-revision CI lint/tests pass on pushes and PRs | Pending |
-| AC-09 | Backend coverage at least60% | 85.89% with45 Python tests |
-| AC-10 | Swagger request/response schemas | Implemented for current phase endpoints; AI endpoints later |
+| AC-09 | Backend coverage at least60% | 82.33% with58 Python tests at latest local revision |
+| AC-10 | Swagger request/response schemas | Implemented including AI endpoints |
 | AC-11 | Authentication401 and wrong-role403 | Verified, including expired tokens |
-| AC-12 | At least 15 RAG questions, three or more unsupported, all unsupported declined | Pending |
-| AC-13 | Every agent run has a stored, viewable tool trace | Pending |
+| AC-12 | At least 15 RAG questions, three or more unsupported, all unsupported declined | 18/18 answers, retrieval hit@3 15/15, 3/3 unsupported abstentions locally |
+| AC-13 | Every agent run has a stored, viewable tool trace | Stored tool inputs/outputs and final recommendation; API/UI tests; actual runs sampled |
 | AC-14 | No secrets anywhere in Git history | Pending final history check; .gitignore exists |
 
 ## 9. Deliverables and rubric-specific evidence
@@ -154,4 +154,4 @@ Completed and rechecked on 22 December 2026: problem/users, seven mandatory feat
 The compact 16-file application proposal preserves domain router objects and a separate service layer. No mandatory feature or acceptance criterion was removed to reduce files.
 Phase 1 is complete. ER/API/state design and policy thresholds belong to phase 2. Working acceptance, student code review and final testing remain pending as recorded above.
 
-Implementation checkpoint: manual draft/approval screens are complete through phase6. Conversational panel, embeddings, agent-selected tools/traces, final RAG/agent evaluation and submission documents remain phases7-10. Hosted CI and clean-clone/container results must be checked in docs/verification.md.
+Implementation checkpoint (24 December): phases7-9 are implemented and locally evaluated. Current-revision CI, 8 GB clean-clone measurement, student review/teach-back and phase10 submission documents remain. Hosted CI and Compose evidence are in docs/verification.md.

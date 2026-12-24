@@ -12,7 +12,7 @@ from backend import rag
 
 def test_policy_sections_are_distinct_and_citable():
     chunks = list(rag.sections())
-    assert len(chunks) == 17
+    assert len(chunks) == 18
     assert len({(d, s) for d, s, _ in chunks}) == len(chunks)
     assert any(s == "GOV-01" and "encrypted true" in text for _, s, text in chunks)
 
@@ -145,4 +145,3 @@ def test_chat_requires_auth_and_valid_question():
         )
     finally:
         app.dependency_overrides.clear()
-

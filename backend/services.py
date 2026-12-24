@@ -167,6 +167,38 @@ def evidence(v, kind):
     return [citation(section) for section in sections]
 
 
+def proposed_steps(v, body):
+    if body.kind == "EXCEPTION":
+        return [
+            "Confirm the named owner, scope, reason and compensating controls",
+            "Check the exception end is within 30 days and policy conditions hold",
+            "Request an independent officer decision; retain the technical failure",
+        ]
+    code = v["rule_code"]
+    if code in ("REGION_ALLOWED", "IDLE_LIMIT"):
+        action = (
+            "review a region migration"
+            if code == "REGION_ALLOWED"
+            else "review idle usage with the owner"
+        )
+        return [
+            "Confirm the synthetic resource and responsible owner",
+            action,
+            "Request an independent officer decision; make no real cloud change",
+        ]
+    if code in ("BUCKET_ENCRYPTION", "VOLUME_ENCRYPTION"):
+        action = "set encrypted=true"
+    elif code == "BUCKET_PRIVATE":
+        action = "set public_access=false"
+    else:
+        action = f"set { {'OWNER_REQUIRED': 'owner', 'TEAM_REQUIRED': 'team', 'ENV_REQUIRED': 'environment', 'ENV_ALLOWED': 'environment', 'COST_CENTER_REQUIRED': 'cost_center', 'PROJECT_REQUIRED': 'project', 'PROD_CLASSIFICATION': 'data_classification'}[code] } to the human-confirmed value"
+    return [
+        "Confirm the synthetic resource and its policy failure",
+        f"In a simulated copy, {action}",
+        "Re-evaluate the relevant rule and request an independent officer decision",
+    ]
+
+
 def make_draft(ident, body, user, run_id=None):
     v = violation(ident)
     if body.kind == "EXCEPTION":
@@ -184,6 +216,7 @@ def make_draft(ident, body, user, run_id=None):
     proposal["source"] = "bounded_ollama_agent" if run_id else "manual_policy_template"
     if run_id:
         proposal["agent_run_id"] = run_id
+        proposal["steps"] = proposed_steps(v, body)
     proposal["summary"] = f"Review {v['title']} for {v['resource_id']}"
     proposal["simulation_only"] = True
     citations = evidence(v, body.kind)
@@ -304,4 +337,3 @@ def decide(ident, body, user, approve):
             (ident, user.id, status, body.reason),
         )
         return query("SELECT * FROM remediations WHERE id=%s", (ident,), True, conn)
-

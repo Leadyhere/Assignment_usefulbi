@@ -2,7 +2,7 @@
 
 Synthetic cloud-governance dashboard with deterministic checks and human-approved simulations.
 
-**Implemented through phase 6:** seeded history, Bronze/Silver/Gold, 12 policy rules, quality checks, PostgreSQL schema, authenticated FastAPI, approval/audit workflow and React workspace. RAG chat and model-driven remediation remain phases 7 and 8. Current proposals are explicitly manual policy templates.
+**Implemented through phase 9 baseline:** seeded Bronze/Silver/Gold history, 12 policy rules, quality checks, PostgreSQL/pgvector, authenticated FastAPI, cited local policy chat, bounded local remediation agent, independent approval/audit and React workspace. Both manual and agent proposals remain simulated and require human review. Final deep testing, runbook, presentation and student teach-back are still pending.
 
 ## Run locally on Windows
 
@@ -86,9 +86,9 @@ npx playwright test
 
 Database integration tests require initialized, populated tables. Without `RUN_DB_TESTS=1`, DB tests are skipped. Browser tests require the two seeded local accounts and Chrome. Playwright starts the API/UI when absent and waits for readiness, or reuses healthy existing servers. They exercise a real simulated approval and leave that clearly labelled demo record in the local database. Screenshots are written to ignored `frontend/test-results/`. CI uses an isolated disposable database, runs the pipeline twice, tests Python with a coverage gate, builds React and all service images, and checks the complete Compose stack through authenticated HTTP requests. Obsolete same-branch runs are cancelled; JUnit/coverage/browser evidence is retained. See docs/verification.md for root causes, fixed revisions and the port map.
 
-## Ollama setup result and future AI work
+## Ollama and AI setup
 
-Ollama with `qwen3:1.7b` was verified on the development laptop: a short answer and a structured tool-selection request succeeded. No training is needed. A successful standalone model response does not mean RAG or the tool loop is implemented. Model settings are environment-configured. Groq is optional; no key is required for the implemented phases. A second model review will never substitute for human approval.
+Ollama with `qwen3:1.7b` was verified on the development laptop: a short answer and a structured tool-selection request succeeded. No training is needed. Policy RAG and the bounded tool loop are implemented. Pull `all-minilm` for embeddings and run `python -m backend.rag` against the target database. Model settings are environment-configured. Groq review is optional and requires a private key; the default local path needs no hosted key. A second model review never substitutes for human approval.
 
 ## Project map
 
@@ -151,4 +151,3 @@ Default `AGENT_REVIEW_MODE=local` needs Ollama. Optional `AGENT_REVIEW_MODE=dual
 ## Phase 9 evaluation checkpoint
 
 Run `\.venv\Scripts\python.exe -m infra.evaluate` with local Ollama and the indexed policy DB. The 15-question results are in `docs/rag_evaluation.json`; 12 supported and three absent-policy questions, with exact source/citation checks. Browser, Python, CI and clean runner Compose checks remain required for each revision. This checkpoint is a baseline; the later deep testing session can add harder prompts and failure injection.
-

@@ -835,6 +835,7 @@ function ReviewPanel({ id, user, close, changed }) {
               <Pill value={r.status} />
               <h3>{r.proposal.summary}</h3>
               <p>{r.proposal.note || "No additional notes."}</p>
+              {r.proposal.steps && <><h3>Proposed steps</h3><ol>{r.proposal.steps.map((step, i) => <li key={i}>{step}</li>)}</ol></>}
               {r.proposal.value && (
                 <p>
                   <strong>Confirmed value:</strong> {r.proposal.value}
@@ -1028,4 +1029,3 @@ export function PolicyChat() {
     </section>
   </>;
 }
-

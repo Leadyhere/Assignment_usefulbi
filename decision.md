@@ -153,4 +153,9 @@ A simulated tag correction must update both its normalized tags and its flattene
 ADR41: Use one policy section as a chunk because the corpus has 17 short, individually cited clauses. Use pgvector and small Ollama all-minilm for local embeddings; qwen3:1.7b selects a cited section. Require vector similarity plus lexical overlap and display exact policy wording to prevent unsupported model additions. Retain a clear abstention for absent topics. No real company policies or records are indexed. Re-index explicitly after edits.
 
 ADR42: Bound the local agent to a single synthetic violation, four allowlisted tool names, six model turns, 170 seconds, and one concurrent local inference. The model selects names; the server supplies inputs and validates cited evidence and draft eligibility. Persist failures and tool traces. An optional Groq second opinion is strict: no key, timeout or disagreement creates a draft. Human approval remains separate from either model's agreement.
+# ADR 41 - Evidence-first assignment audit (24 December 2026)
+
+The company example asks for all mandatory production tags. The individual TAG-01-07 rules existed, but the policy retriever answered with classification only. Add a documented TAG-08 summary section that names the six mandatory tags and explicitly says it is not a new executable check. Reindex the existing local policy store. Preserve twelve deterministic rules and a non-fabricated history.
+
+Record allowlisted agent tool inputs alongside outputs so the stored trace is useful for review, without recording model hidden reasoning. Offer concrete proposed steps as advisory text; only the authenticated officer can approve a simulated result. Verify ten real local runs and eighteen RAG questions. Withhold clean-clone and final CI claims until measured.
 
