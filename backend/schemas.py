@@ -163,3 +163,19 @@ class RemediationDetail(Remediation):
     audit: list[dict]
     exception: dict | None
 
+
+class AgentRequest(Draft):
+    pass
+
+
+class AgentRun(BaseModel):
+    id: int
+    violation_id: int
+    requested_by: int
+    status: str
+    trace: list[dict]
+    recommendation: dict | None
+    remediation_id: int | None
+    created_at: datetime
+    finished_at: datetime | None
+

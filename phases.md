@@ -76,3 +76,7 @@ Audit gate cleared: PR3 merged; post-merge main51429993157 passed Python/browser
 
 Phase 7: local policy RAG implemented; verify live cited answer, frontend and CI before marking complete. Ollama all-minilm downloaded and 17 sections indexed. Phase 8 pending.
 
+24 December phase7 checkpoint: local Ollama RAG,17 pgvector policy sections, cited extractive answer and abstention implemented; PR4 green and merged. Main run51526418822 pending. Phase8 next.
+
+25 December: phases8-9 implementation in progress. Agent live local smoke passed, 15/15 RAG evaluation and three abstentions, 53 Python tests passing before final new review tests; browser workflow passed. Await final CI and Docker run before marking complete. Phase10 deliverables next.
+

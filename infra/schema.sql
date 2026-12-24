@@ -60,9 +60,13 @@ CREATE TABLE IF NOT EXISTS agent_runs (
  id bigserial PRIMARY KEY, violation_id bigint REFERENCES rule_results, requested_by bigint REFERENCES users,
  status text NOT NULL, trace jsonb NOT NULL DEFAULT '[]', created_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS recommendation jsonb;
+ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS finished_at timestamptz;
+ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS remediation_id bigint REFERENCES remediations;
 CREATE INDEX IF NOT EXISTS ix_rs_snapshot ON resource_snapshots(snapshot_id,team);
 CREATE INDEX IF NOT EXISTS ix_results_rule_status ON rule_results(rule_code,status);
 CREATE INDEX IF NOT EXISTS ix_results_fail ON rule_results(resource_snapshot_id) WHERE status='FAIL';
 CREATE INDEX IF NOT EXISTS ix_resources_filter ON resources(account,type,region);
 CREATE INDEX IF NOT EXISTS ix_remediation_status ON remediations(status,created_at);
 CREATE INDEX IF NOT EXISTS ix_audit_remediation ON audit_log(remediation_id);
+

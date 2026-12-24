@@ -140,3 +140,15 @@ Run `ollama pull all-minilm` and retain `qwen3:1.7b`. With PostgreSQL running, r
 
 The index stores each section as one chunk, source revision 1, model name and a vector in PostgreSQL. A question gets an embedding, retrieves three nearest sections, then applies similarity and keyword overlap gates. The local chat model selects cited sections. The returned answer is copied from the cited source, rather than trusting unchecked generated wording; unsupported questions return an explicit abstention. Sources are fictional AI-assisted drafts, pending student review. The user must not treat the chat as a real company policy oracle.
 
+Docker users: after `docker compose up -d db api frontend`, run `docker compose exec api python -m backend.rag` once to populate that Compose database. Keep Ollama running on the host with `all-minilm` and `qwen3:1.7b` downloaded. The CLI index command outside Docker populates the laptop's existing PostgreSQL database instead. Re-run indexing after policy edits.
+
+## Phase 8: bounded remediation agent
+
+From a violation, choose **Investigate with local agent**. The model selects among get_violation, get_resource, search_policy and draft_remediation. The server scopes every input to the selected synthetic violation, requires the three evidence tools before the draft, checks policy citations and validates a proposed FIX on a copy. No action touches real cloud infrastructure. One local run at a time, at most six turns and a 170-second budget. Every run stores tool outputs, errors, status, requester and linked pending proposal. Open the proposal in Remediations to see its trace; a different approver must decide it.
+
+Default `AGENT_REVIEW_MODE=local` needs Ollama. Optional `AGENT_REVIEW_MODE=dual` requires `GROQ_API_KEY` (and optional `GROQ_MODEL`) in the private `.env`; Groq sees only synthetic rule, cited policy and proposed content, returns JSON agreement and a source ID. Missing key, reviewer error or disagreement fails the run without a draft. Dual mode has not been tested with a real Groq key. Use only synthetic text in proposals.
+
+## Phase 9 evaluation checkpoint
+
+Run `\.venv\Scripts\python.exe -m infra.evaluate` with local Ollama and the indexed policy DB. The 15-question results are in `docs/rag_evaluation.json`; 12 supported and three absent-policy questions, with exact source/citation checks. Browser, Python, CI and clean runner Compose checks remain required for each revision. This checkpoint is a baseline; the later deep testing session can add harder prompts and failure injection.
+

@@ -67,3 +67,7 @@ Final phase6 audit: post-merge main run51429993157 passed all application and Do
 
 Phase 7 started 24 December: implemented local policy RAG, 17 sections indexed, authenticated `/chat` and UI. Local model and test verification underway. Phase 8 remains pending. See implementation notes.
 
+Phase7 checkpoint: PR4 merged to main8bafa4146806214259060cd48b189ccfd7dfcfe3 after green hosted run51525810995: 51 Python tests/82.72% coverage, browser, three image builds and complete Compose smoke. Live local Ollama answer cited GOV-01 exactly; vacation policy abstained. Post-merge main run51526418822 pending. Phase8 remains next. Docker Compose database needs `docker compose exec api python -m backend.rag` after startup; not part of CI smoke because model downloads are not included there.
+
+Phase8/9 checkpoint: bounded model-selected tool agent, linked pending draft/trace and optional Groq review implemented. One real local run created a synthetic pending proposal. RAG15/15 expected,15 source-valid and3/3 abstentions. Additional regression/CI pending. Full detailed notes in docs/implementation_notes.md. Phase10 remains.
+

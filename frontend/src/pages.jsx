@@ -529,13 +529,13 @@ function DraftPanel({ resource: r, close }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [saved, setSaved] = useState(null);
-  async function submit(e) {
+  async function submit(e, agentMode = false) {
     e.preventDefault();
     setBusy(true);
     setError("");
     const start = new Date();
     try {
-      const result = await api(`/remediations/${r.id}/draft`, {
+      const result = await api(agentMode ? `/agent-runs/${r.id}` : `/remediations/${r.id}/draft`, {
         method: "POST",
         body: JSON.stringify({
           kind,
@@ -553,7 +553,7 @@ function DraftPanel({ resource: r, close }) {
             : {}),
         }),
       });
-      setSaved(result);
+      setSaved(agentMode ? { id: result.remediation_id, runId: result.id, trace: result.trace } : result);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -600,12 +600,12 @@ function DraftPanel({ resource: r, close }) {
             <Link to="/remediations" onClick={close}>
               Open remediations{" "}
             </Link>
+            {saved.trace && <AgentTrace run={{ id: saved.runId, trace: saved.trace, status: "PENDING_REVIEW" }} />}
           </div>
         ) : (
-          <form onSubmit={submit}>
+          <form onSubmit={(e) => submit(e, false)}>
             <div className="notice">
-              Policy-based proposal. AI generation will be added in the agent
-              phase.
+              Manual proposal or bounded local AI investigation; both require independent approval.
             </div>
             <label>
               Request type
@@ -671,6 +671,9 @@ function DraftPanel({ resource: r, close }) {
             )}
             <button className="primary full" disabled={busy}>
               {busy ? "Submitting." : "Submit for human review"}
+            </button>
+            <button type="button" disabled={busy} onClick={(e) => submit(e, true)}>
+              {busy ? "Investigating." : "Investigate with local agent"}
             </button>
           </form>
         )}
@@ -776,6 +779,18 @@ export function Workflow({ user, approvals = false }) {
   );
 }
 
+function AgentTrace({ run }) {
+  return <section aria-label="Agent tool trace"><h3>Agent run #{run.id}</h3><p>{run.status}</p>
+    <ol className="audit">{run.trace.map((step, i) => <li key={i}>
+      <strong>{step.tool || "Error"}</strong><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(step.output || step.error, null, 2)}</pre>
+    </li>)}</ol></section>;
+}
+
+function AgentTraceLoader({ id }) {
+  const state = useData(`/agent-runs/${id}`);
+  return <Feedback state={state}>{state.data && <AgentTrace run={state.data} />}</Feedback>;
+}
+
 function ReviewPanel({ id, user, close, changed }) {
   const [revision, setRevision] = useState(0),
     [reason, setReason] = useState(""),
@@ -836,6 +851,7 @@ function ReviewPanel({ id, user, close, changed }) {
                 </dl>
               )}
               <h3>Policy evidence</h3>
+              {r.proposal.agent_run_id && <AgentTraceLoader id={r.proposal.agent_run_id} />}
               {r.citations.map((c) => (
                 <blockquote key={c.section}>
                   <strong>
