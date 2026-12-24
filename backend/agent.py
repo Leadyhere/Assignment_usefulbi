@@ -150,7 +150,7 @@ def _run(ident, body, user):
                 {
                     "rule": violation["rule_code"],
                     "resource": violation["resource_id"],
-                    "steps": [item["tool"] for item in trace],
+                    "steps": [{"tool": item["tool"], "output": item["output"]} for item in trace],
                 },
                 available,
             )

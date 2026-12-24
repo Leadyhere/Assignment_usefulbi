@@ -167,3 +167,5 @@ backend/agent.py runs a bounded model-selected tool loop: the model emits only a
 
 infra/evaluate.py defines 15 source-linked questions with three unsupported topics. Initial14/15 exposed an ambiguous exception question; after specifying public website bucket scope, the corresponding EXC-02 answer passed. Final local result15/15 expected,15/15 source-valid,3/3 unsupported abstentions. See docs/rag_evaluation.json. Real agent smoke: a fictional unencrypted bucket yielded search_policy,get_violation,get_resource,draft_remediation and one pending proposal. Model selected actual tool names; test integration uses injected choices. Full CI and Docker evidence are recorded in docs/verification.md.
 
+Agent step context includes the bounded outputs of prior allowed tools (selected violation, synthetic resource fields and policy excerpts), so the model sees the evidence it is acting on before choosing the next tool. The server still supplies all actual tool inputs and validates the pending proposal.
+
