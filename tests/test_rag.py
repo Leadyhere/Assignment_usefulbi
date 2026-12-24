@@ -60,6 +60,60 @@ def test_unsupported_question_never_calls_chat_model():
     chat.assert_not_called()
 
 
+def test_supported_answer_uses_source_words_and_requested_document():
+    class Cursor:
+        def execute(self, sql, params):
+            assert params[2] == params[3] == "governance"
+            return self
+
+        def fetchall(self):
+            return [
+                {
+                    "document_id": "governance",
+                    "section": "GOV-01",
+                    "source_revision": 1,
+                    "content": "## GOV-01 - Encryption\n\nEvery bucket must have encrypted true.",
+                    "similarity": 0.8,
+                }
+            ]
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def execute(self, *_):
+            return self
+
+        def fetchone(self):
+            return (17,)
+
+        def cursor(self, **_):
+            return Cursor()
+
+    with (
+        patch.object(rag, "connect_database", return_value=Connection()),
+        patch.object(rag, "embed", return_value=[0.1, 0.2]),
+        patch.object(
+            rag,
+            "model_call",
+            return_value={
+                "message": {
+                    "content": "GOV-01: It is required for some invented reason."
+                }
+            },
+        ),
+    ):
+        result = rag.answer("Why must bucket have encryption?", "governance")
+    assert result["supported"] is True
+    assert result["answer"] == "GOV-01: Every bucket must have encrypted true."
+    assert (
+        len(result["citations"]) == 1 and result["citations"][0]["section"] == "GOV-01"
+    )
+
+
 def test_chat_requires_auth_and_valid_question():
     client = TestClient(app)
     assert client.post("/chat", json={"question": "Why encryption?"}).status_code == 401
