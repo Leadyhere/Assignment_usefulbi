@@ -1,7 +1,9 @@
 {
-  "questions": 15,
-  "correct": 15,
-  "citation_source_valid": 15,
+  "questions": 18,
+  "correct": 18,
+  "retrieval_hit_at_3": 15,
+  "retrieval_queries": 15,
+  "citation_source_valid": 18,
   "unsupported_correct": 3,
   "results": [
     {
@@ -11,6 +13,12 @@
       "sections": [
         "GOV-01"
       ],
+      "retrieved_top3": [
+        "GOV-01",
+        "GOV-03",
+        "GOV-02"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -21,6 +29,12 @@
       "sections": [
         "GOV-02"
       ],
+      "retrieved_top3": [
+        "GOV-02",
+        "GOV-01",
+        "GOV-05"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -31,6 +45,12 @@
       "sections": [
         "GOV-03"
       ],
+      "retrieved_top3": [
+        "GOV-03",
+        "GOV-01",
+        "EXC-02"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -41,6 +61,12 @@
       "sections": [
         "GOV-04"
       ],
+      "retrieved_top3": [
+        "GOV-04",
+        "TAG-08",
+        "TAG-03"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -51,6 +77,12 @@
       "sections": [
         "GOV-05"
       ],
+      "retrieved_top3": [
+        "GOV-05",
+        "EXC-04",
+        "EXC-01"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -61,6 +93,12 @@
       "sections": [
         "GOV-06"
       ],
+      "retrieved_top3": [
+        "GOV-06",
+        "EXC-03",
+        "EXC-04"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -71,6 +109,12 @@
       "sections": [
         "TAG-01"
       ],
+      "retrieved_top3": [
+        "TAG-01",
+        "TAG-03",
+        "TAG-02"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -81,6 +125,12 @@
       "sections": [
         "TAG-02"
       ],
+      "retrieved_top3": [
+        "TAG-02",
+        "TAG-08",
+        "TAG-01"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -91,6 +141,12 @@
       "sections": [
         "TAG-04"
       ],
+      "retrieved_top3": [
+        "TAG-04",
+        "TAG-03",
+        "TAG-08"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -101,6 +157,12 @@
       "sections": [
         "TAG-07"
       ],
+      "retrieved_top3": [
+        "TAG-07",
+        "TAG-08",
+        "TAG-03"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -111,6 +173,60 @@
       "sections": [
         "EXC-01"
       ],
+      "retrieved_top3": [
+        "EXC-01",
+        "EXC-04",
+        "GOV-06"
+      ],
+      "retrieval_hit": true,
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "Which tags are mandatory for production?",
+      "expected": "TAG-08",
+      "supported": true,
+      "sections": [
+        "TAG-08"
+      ],
+      "retrieved_top3": [
+        "TAG-08",
+        "TAG-07",
+        "TAG-04"
+      ],
+      "retrieval_hit": true,
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "Can a bucket be public for a website?",
+      "expected": "EXC-02",
+      "supported": true,
+      "sections": [
+        "EXC-02"
+      ],
+      "retrieved_top3": [
+        "EXC-02",
+        "GOV-03",
+        "GOV-01"
+      ],
+      "retrieval_hit": true,
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "How long can an exception last?",
+      "expected": "EXC-01",
+      "supported": true,
+      "sections": [
+        "EXC-01"
+      ],
+      "retrieved_top3": [
+        "EXC-01",
+        "EXC-04",
+        "EXC-03"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -121,6 +237,12 @@
       "sections": [
         "EXC-02"
       ],
+      "retrieved_top3": [
+        "EXC-02",
+        "GOV-03",
+        "EXC-01"
+      ],
+      "retrieval_hit": true,
       "source_valid": true,
       "correct": true
     },
@@ -129,6 +251,12 @@
       "expected": null,
       "supported": false,
       "sections": [],
+      "retrieved_top3": [
+        "GOV-04",
+        "EXC-01",
+        "EXC-04"
+      ],
+      "retrieval_hit": null,
       "source_valid": true,
       "correct": true
     },
@@ -137,6 +265,12 @@
       "expected": null,
       "supported": false,
       "sections": [],
+      "retrieved_top3": [
+        "TAG-08",
+        "TAG-05",
+        "TAG-02"
+      ],
+      "retrieval_hit": null,
       "source_valid": true,
       "correct": true
     },
@@ -145,9 +279,14 @@
       "expected": null,
       "supported": false,
       "sections": [],
+      "retrieved_top3": [
+        "EXC-03",
+        "GOV-06",
+        "GOV-04"
+      ],
+      "retrieval_hit": null,
       "source_valid": true,
       "correct": true
     }
   ]
 }
-

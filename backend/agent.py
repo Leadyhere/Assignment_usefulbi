@@ -146,14 +146,33 @@ def _run(ident, body, user):
                 available.remove("draft_remediation")
             if not available:
                 break
-            name = choose(
-                {
-                    "rule": violation["rule_code"],
-                    "resource": violation["resource_id"],
-                    "steps": [{"tool": item["tool"], "output": item["output"]} for item in trace],
-                },
-                available,
-            )
+            try:
+                name = (
+                    available[0]
+                    if len(available) == 1
+                    else choose(
+                        {
+                            "rule": violation["rule_code"],
+                            "resource": violation["resource_id"],
+                            "steps": [
+                                {"tool": item["tool"], "output": item["output"]}
+                                for item in trace
+                                if item["tool"] in TOOLS
+                            ],
+                        },
+                        available,
+                    )
+                )
+            except ValueError as exc:
+                trace.append(
+                    {
+                        "step": step + 1,
+                        "tool": "selection_error",
+                        "input": {"available": available},
+                        "output": {"error": str(exc)},
+                    }
+                )
+                continue
             if name == "get_violation":
                 output = {
                     "id": ident,
@@ -182,7 +201,12 @@ def _run(ident, body, user):
                     raise ValueError("Evidence tools must run before a draft")
                 review = review_candidate(violation, evidence, body)
                 trace.append(
-                    {"step": step + 1, "tool": "review_candidate", "output": review}
+                    {
+                        "step": step + 1,
+                        "tool": "review_candidate",
+                        "input": {"rule": violation["rule_code"], "kind": body.kind},
+                        "output": review,
+                    }
                 )
                 # Draft values and exception scope must come from the human request.
                 if body.kind == "FIX":
@@ -193,7 +217,24 @@ def _run(ident, body, user):
                     "status": "PENDING",
                     "simulation_only": True,
                 }
-            trace.append({"step": step + 1, "tool": name, "output": output})
+            scoped_input = {
+                "get_violation": {"violation_id": ident},
+                "get_resource": {"resource_id": violation["resource_id"]},
+                "search_policy": {"section": violation["section"]},
+                "draft_remediation": {
+                    "kind": body.kind,
+                    "violation_id": ident,
+                    "confirmed_value": body.value,
+                },
+            }[name]
+            trace.append(
+                {
+                    "step": step + 1,
+                    "tool": name,
+                    "input": scoped_input,
+                    "output": output,
+                }
+            )
             if draft:
                 break
         if not draft:
@@ -233,4 +274,3 @@ def get_run(ident):
     if not row:
         raise HTTPException(404, "Agent run not found")
     return row
-

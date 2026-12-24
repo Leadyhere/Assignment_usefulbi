@@ -71,3 +71,8 @@ Phase7 checkpoint: PR4 merged to main8bafa4146806214259060cd48b189ccfd7dfcfe3 af
 
 Phase8/9 checkpoint: bounded model-selected tool agent, linked pending draft/trace and optional Groq review implemented. One real local run created a synthetic pending proposal. RAG15/15 expected,15 source-valid and3/3 abstentions. Additional regression/CI pending. Full detailed notes in docs/implementation_notes.md. Phase10 remains.
 
+Phases8-9 merged in PR5, main78a121902dbf746710006e197c2bed626a03cfbe. Full PR CI51586703947 green:56 tests,82.44% coverage, browser and Docker smoke. Local evaluation15/15 and two real agent traces. Main CI51587365024 pending. Next deep testing then phase10 deliverables. Local Git metadata still unreconciled; see README. Groq dual mode has no live key test.
+# Current audit checkpoint - 24 December 2026
+
+User requested deep company-criteria testing after phases 7-9. Latest local revision: 58 Python tests passed, backend coverage 82.33%, Ruff clean; React production build and full real-browser engineer/approver test passed. Local RAG 18/18 expected/source-valid, retrieval hit@3 15/15 answerable, 3/3 unsupported abstentions. Ten real Ollama agent runs gave 10/10 valid citations. Added persisted tool inputs and visible proposed steps; TAG-08 production mandatory-tags summary resolved company example question without adding an executable rule. Updated project_requirements.md, phases.md, docs/verification.md and implementation notes. Pending: publish current fixes, hosted CI, 8 GB clean clone, final secret scan, Word/PPT/screenshot deliverables and student policy/code review. Do not claim phase 10 complete.
+

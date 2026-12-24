@@ -316,6 +316,7 @@ def test_agent_trace_requires_independent_approval(accounts, monkeypatch):
         proposal["status"] == "PENDING"
         and proposal["proposal"]["agent_run_id"] == run["id"]
     )
+    assert any("encrypted=true" in step for step in proposal["proposal"]["steps"])
     assert (
         c.post(
             f"/remediations/{run['remediation_id']}/approve",
@@ -358,5 +359,77 @@ def test_agent_bad_tool_persists_failure_without_draft(accounts, monkeypatch):
         one=True,
     )
     assert run["status"] == "FAILED" and run["remediation_id"] is None
-    assert len(run["trace"]) == 1 and "Unknown" in run["trace"][0]["error"]
+    assert len(run["trace"]) == 7
+    assert all(step["tool"] == "selection_error" for step in run["trace"][:6])
+    assert run["trace"][-1]["error"] == "Tool limit reached without a cited draft"
 
+
+def test_agent_recovers_once_from_invalid_selection(accounts, monkeypatch):
+    from backend import agent
+
+    c, tokens, _ = accounts
+    v = c.get(
+        "/violations?rule=BUCKET_ENCRYPTION&page_size=1", headers=tokens[0]
+    ).json()["items"][0]
+    order = iter([None, *agent.TOOLS])
+
+    def pick(context, available):
+        name = next(order)
+        if name is None:
+            raise ValueError("Unknown or out-of-order tool")
+        return name
+
+    monkeypatch.setattr(agent, "choose", pick)
+    result = c.post(f"/agent-runs/{v['id']}", headers=tokens[0], json={"kind": "FIX"})
+    assert result.status_code == 201, result.text
+    trace = result.json()["trace"]
+    assert trace[0]["tool"] == "selection_error"
+    assert [step["tool"] for step in trace if step["tool"] in agent.TOOLS] == list(
+        agent.TOOLS
+    )
+    assert all("input" in step and "output" in step for step in trace)
+
+
+def test_agent_exception_stays_pending_until_officer_grants(accounts, monkeypatch):
+    from backend import agent
+
+    c, tokens, _ = accounts
+    v = query(
+        """SELECT rr.id FROM rule_results rr JOIN resource_snapshots s ON s.id=rr.resource_snapshot_id
+                WHERE rr.rule_code='REGION_ALLOWED' AND rr.status='FAIL' AND s.owner IS NOT NULL LIMIT 1""",
+        one=True,
+    )
+    order = iter(["get_violation", "search_policy"])
+    monkeypatch.setattr(agent, "choose", lambda context, available: next(order))
+    now = datetime.now(timezone.utc)
+    body = {
+        "kind": "EXCEPTION",
+        "owner": "fictional owner",
+        "controls": "Review daily",
+        "note": "Temporary synthetic exception",
+        "valid_from": now.isoformat(),
+        "valid_until": (now + timedelta(days=7)).isoformat(),
+    }
+    result = c.post(f"/agent-runs/{v['id']}", headers=tokens[0], json=body)
+    assert result.status_code == 201, result.text
+    proposal_id = result.json()["remediation_id"]
+    assert (
+        c.get(f"/remediations/{proposal_id}", headers=tokens[0]).json()["status"]
+        == "PENDING"
+    )
+    assert (
+        c.post(
+            f"/remediations/{proposal_id}/approve",
+            headers=tokens[0],
+            json={"reason": "self"},
+        ).status_code
+        == 403
+    )
+    approved = c.post(
+        f"/remediations/{proposal_id}/approve",
+        headers=tokens[1],
+        json={"reason": "Reviewed"},
+    )
+    assert approved.status_code == 200 and approved.json()["status"] == "GRANTED"
+    detail = c.get(f"/remediations/{proposal_id}", headers=tokens[0]).json()
+    assert detail["exception"]["active"] and len(detail["audit"]) == 2
