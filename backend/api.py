@@ -14,12 +14,20 @@ from backend.schemas import (
     QualityResult,
     Remediation,
     RemediationDetail,
+    ChatQuestion,
+    ChatAnswer,
 )
 from backend import services as s
+from backend import rag
 
 compliance = APIRouter(tags=["Compliance"], dependencies=[Depends(current_user)])
 workflow = APIRouter(tags=["Workflow"])
 RecordId = Annotated[int, Path(ge=1, le=9223372036854775807)]
+
+
+@compliance.post("/chat", response_model=ChatAnswer)
+def chat(body: ChatQuestion):
+    return rag.answer(body.question.strip(), body.document_id)
 
 
 @compliance.get("/posture", response_model=Posture)
@@ -179,3 +187,4 @@ def approve(ident: RecordId, body: Decision, user: User = Depends(approver)) -> 
 @workflow.post("/remediations/{ident}/reject", response_model=Remediation)
 def reject(ident: RecordId, body: Decision, user: User = Depends(approver)) -> dict:
     return s.decide(ident, body, user, False)
+

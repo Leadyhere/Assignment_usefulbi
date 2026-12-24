@@ -154,3 +154,10 @@ The audit caught a copy-consistency bug: normalize() updates nested tags only. s
 FastAPI Query and Path constraints reject unsupported numeric ranges before a query reaches PostgreSQL. A huge OFFSET previously produced a misleading database-unavailable response. New tests check422 responses, empty searches and empty posture. Exception tests cover missing timezone, zero/negative duration, over30 days and blank controls.
 
 Select now accepts an optional emptyLabel so violation dates say Latest snapshot while other controls retain All values. Browser tests check the label, empty searches, disabled next-page control, clearing search and zero failed-quality results. No AI agent was added in this audit.
+
+## Phase 7 implementation (24 December 2026)
+
+backend/rag.py reads headings from three synthetic policy files, indexes 17 chunks using Ollama all-minilm and pgvector, retrieves by cosine distance, applies a similarity/term gate and asks qwen3:1.7b for a policy-section selection. The model's free-form prose is not shown: a live test added a claim about confidentiality and integrity that the policy did not state. Instead the API returns the matching source sentence and precise document/section/revision citation. Unsupported queries return supported=false with no citation. The endpoint requires a valid login. The frontend presents a question box, document filter, loading/error/abstention states and citations. Docker API uses host.docker.internal to reach laptop Ollama. No training or hosted API key.
+
+Local model installation: all-minilm 45 MB; qwen3:1.7b was already present. Indexing succeeded with 17 sections. The first parser failed on an em dash in the source heading, so section IDs now come from the heading's first token. Run `python -m backend.rag` after any policy or embedding-model change; old chunks are replaced. Phase 8's agent is separate.
+

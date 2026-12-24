@@ -979,3 +979,37 @@ export function Quality() {
     </>
   );
 }
+
+export function PolicyChat() {
+  const [question, setQuestion] = useState("");
+  const [documentId, setDocumentId] = useState("");
+  const [response, setResponse] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setResponse(null);
+    try {
+      setResponse(await api("/chat", { method: "POST", body: JSON.stringify({ question: question.trim(), document_id: documentId || null }) }));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <>
+    <Heading eyebrow="POLICY LIBRARY" title="Ask the policy" description="Answers use the fictional project policies and show their source sections." />
+    <section className="panel">
+      <form onSubmit={submit}>
+        <Select label="Document" value={documentId} onChange={setDocumentId} values={["tagging", "governance", "exceptions"]} />
+        <label>Question<textarea required minLength={3} maxLength={500} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Why does a bucket need encryption?" /></label>
+        <button className="primary" disabled={busy || question.trim().length < 3}>{busy ? "Searching policies." : "Ask"}</button>
+      </form>
+      {error && <div className="error" role="alert">{error}</div>}
+      {response && <div aria-live="polite"><h2>{response.supported ? "Policy answer" : "No supported answer"}</h2><p style={{whiteSpace:"pre-wrap"}}>{response.answer}</p>{response.citations.map((c) => <blockquote key={c.document_id + c.section}><strong>{c.document_id} / {c.section} / revision {c.source_revision}</strong><p>{c.excerpt}</p></blockquote>)}</div>}
+    </section>
+  </>;
+}
+
