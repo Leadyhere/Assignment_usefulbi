@@ -1,0 +1,153 @@
+{
+  "questions": 15,
+  "correct": 15,
+  "citation_source_valid": 15,
+  "unsupported_correct": 3,
+  "results": [
+    {
+      "question": "Why must an s3 bucket be encrypted?",
+      "expected": "GOV-01",
+      "supported": true,
+      "sections": [
+        "GOV-01"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "Should an ebs volume be encrypted?",
+      "expected": "GOV-02",
+      "supported": true,
+      "sections": [
+        "GOV-02"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "Can an s3 bucket have public access?",
+      "expected": "GOV-03",
+      "supported": true,
+      "sections": [
+        "GOV-03"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "Which regions are allowed for resources?",
+      "expected": "GOV-04",
+      "supported": true,
+      "sections": [
+        "GOV-04"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "When is an instance idle?",
+      "expected": "GOV-05",
+      "supported": true,
+      "sections": [
+        "GOV-05"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "How is compliance scored?",
+      "expected": "GOV-06",
+      "supported": true,
+      "sections": [
+        "GOV-06"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "Does a resource need an owner tag?",
+      "expected": "TAG-01",
+      "supported": true,
+      "sections": [
+        "TAG-01"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "Is a team tag required?",
+      "expected": "TAG-02",
+      "supported": true,
+      "sections": [
+        "TAG-02"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "Which environment tags are allowed?",
+      "expected": "TAG-04",
+      "supported": true,
+      "sections": [
+        "TAG-04"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "What classification must production have?",
+      "expected": "TAG-07",
+      "supported": true,
+      "sections": [
+        "TAG-07"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "What is the maximum exception duration?",
+      "expected": "EXC-01",
+      "supported": true,
+      "sections": [
+        "EXC-01"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "Does a public website bucket exception change the technical public-access failure?",
+      "expected": "EXC-02",
+      "supported": true,
+      "sections": [
+        "EXC-02"
+      ],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "What is the vacation leave policy?",
+      "expected": null,
+      "supported": false,
+      "sections": [],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "What is the employee salary band?",
+      "expected": null,
+      "supported": false,
+      "sections": [],
+      "source_valid": true,
+      "correct": true
+    },
+    {
+      "question": "How do we approve a credit application?",
+      "expected": null,
+      "supported": false,
+      "sections": [],
+      "source_valid": true,
+      "correct": true
+    }
+  ]
+}
+

@@ -16,13 +16,27 @@ from backend.schemas import (
     RemediationDetail,
     ChatQuestion,
     ChatAnswer,
+    AgentRequest,
+    AgentRun,
 )
 from backend import services as s
-from backend import rag
+from backend import agent, rag
 
 compliance = APIRouter(tags=["Compliance"], dependencies=[Depends(current_user)])
 workflow = APIRouter(tags=["Workflow"])
 RecordId = Annotated[int, Path(ge=1, le=9223372036854775807)]
+
+
+@workflow.post("/agent-runs/{violation_id}", response_model=AgentRun, status_code=201)
+def start_agent(
+    violation_id: RecordId, body: AgentRequest, user: User = Depends(current_user)
+):
+    return agent.run(violation_id, body, user)
+
+
+@workflow.get("/agent-runs/{ident}", response_model=AgentRun)
+def agent_run(ident: RecordId, user: User = Depends(current_user)):
+    return agent.get_run(ident)
 
 
 @compliance.post("/chat", response_model=ChatAnswer)

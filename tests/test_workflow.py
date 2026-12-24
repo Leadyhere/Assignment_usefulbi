@@ -17,6 +17,10 @@ pytestmark = pytest.mark.skipif(
 
 @pytest.fixture
 def accounts():
+    from backend.auth import attempts, lock
+
+    with lock:
+        attempts.clear()  # Each test has independent login quota.
     names = ["test-" + uuid4().hex[:12] for _ in range(2)]
     password = "test-only-long-password"
     ids = []
@@ -38,6 +42,7 @@ def accounts():
         tokens.append({"Authorization": "Bearer " + response.json()["access_token"]})
     yield client, tokens, ids
     with connect_database() as conn:
+        conn.execute("DELETE FROM agent_runs WHERE requested_by=ANY(%s)", (ids,))
         conn.execute(
             "DELETE FROM audit_log WHERE actor_id=ANY(%s) OR remediation_id IN (SELECT id FROM remediations WHERE requested_by=ANY(%s))",
             (ids, ids),
@@ -285,3 +290,73 @@ def test_tag_simulation_has_consistent_copy(accounts):
         c.get(f"/violations/{v['id']}", headers=t[0]).json()["environment"]
         == v["environment"]
     )
+
+
+def test_agent_trace_requires_independent_approval(accounts, monkeypatch):
+    from backend import agent
+
+    c, tokens, _ = accounts
+    v = c.get(
+        "/violations?rule=BUCKET_ENCRYPTION&page_size=1", headers=tokens[0]
+    ).json()["items"][0]
+    order = iter(agent.TOOLS)
+    monkeypatch.setattr(agent, "choose", lambda context, available: next(order))
+    response = c.post(
+        f"/agent-runs/{v['id']}",
+        headers=tokens[0],
+        json={"kind": "FIX", "note": "Synthetic agent integration"},
+    )
+    assert response.status_code == 201, response.text
+    run = response.json()
+    assert [
+        step["tool"] for step in run["trace"] if step["tool"] in agent.TOOLS
+    ] == list(agent.TOOLS)
+    proposal = c.get(f"/remediations/{run['remediation_id']}", headers=tokens[0]).json()
+    assert (
+        proposal["status"] == "PENDING"
+        and proposal["proposal"]["agent_run_id"] == run["id"]
+    )
+    assert (
+        c.post(
+            f"/remediations/{run['remediation_id']}/approve",
+            headers=tokens[0],
+            json={"reason": "self"},
+        ).status_code
+        == 403
+    )
+    approved = c.post(
+        f"/remediations/{run['remediation_id']}/approve",
+        headers=tokens[1],
+        json={"reason": "Independent review"},
+    )
+    assert (
+        approved.status_code == 200
+        and approved.json()["status"] == "EXECUTED_SIMULATED"
+    )
+    assert (
+        c.get(f"/violations/{v['id']}", headers=tokens[0]).json()["encrypted"] is False
+    )
+
+
+def test_agent_bad_tool_persists_failure_without_draft(accounts, monkeypatch):
+    from backend import agent
+
+    c, tokens, ids = accounts
+    v = c.get(
+        "/violations?rule=BUCKET_ENCRYPTION&page_size=1", headers=tokens[0]
+    ).json()["items"][0]
+
+    def invalid(context, available):
+        raise ValueError("Unknown or out-of-order tool")
+
+    monkeypatch.setattr(agent, "choose", invalid)
+    result = c.post(f"/agent-runs/{v['id']}", headers=tokens[0], json={"kind": "FIX"})
+    assert result.status_code == 422
+    run = query(
+        "SELECT * FROM agent_runs WHERE requested_by=%s ORDER BY id DESC LIMIT 1",
+        (ids[0],),
+        one=True,
+    )
+    assert run["status"] == "FAILED" and run["remediation_id"] is None
+    assert len(run["trace"]) == 1 and "Unknown" in run["trace"][0]["error"]
+

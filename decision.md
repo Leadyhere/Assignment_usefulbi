@@ -152,3 +152,5 @@ A simulated tag correction must update both its normalized tags and its flattene
 
 ADR41: Use one policy section as a chunk because the corpus has 17 short, individually cited clauses. Use pgvector and small Ollama all-minilm for local embeddings; qwen3:1.7b selects a cited section. Require vector similarity plus lexical overlap and display exact policy wording to prevent unsupported model additions. Retain a clear abstention for absent topics. No real company policies or records are indexed. Re-index explicitly after edits.
 
+ADR42: Bound the local agent to a single synthetic violation, four allowlisted tool names, six model turns, 170 seconds, and one concurrent local inference. The model selects names; the server supplies inputs and validates cited evidence and draft eligibility. Persist failures and tool traces. An optional Groq second opinion is strict: no key, timeout or disagreement creates a draft. Human approval remains separate from either model's agreement.
+

@@ -167,7 +167,7 @@ def evidence(v, kind):
     return [citation(section) for section in sections]
 
 
-def make_draft(ident, body, user):
+def make_draft(ident, body, user, run_id=None):
     v = violation(ident)
     if body.kind == "EXCEPTION":
         if v["rule_code"] == "OWNER_REQUIRED" or not v["owner"]:
@@ -181,7 +181,9 @@ def make_draft(ident, body, user):
         if body.valid_until <= datetime.now(timezone.utc):
             raise HTTPException(422, "Exception end must be in the future")
     proposal = body.model_dump(mode="json")
-    proposal["source"] = "manual_policy_template"
+    proposal["source"] = "bounded_ollama_agent" if run_id else "manual_policy_template"
+    if run_id:
+        proposal["agent_run_id"] = run_id
     proposal["summary"] = f"Review {v['title']} for {v['resource_id']}"
     proposal["simulation_only"] = True
     citations = evidence(v, body.kind)
@@ -302,3 +304,4 @@ def decide(ident, body, user, approve):
             (ident, user.id, status, body.reason),
         )
         return query("SELECT * FROM remediations WHERE id=%s", (ident,), True, conn)
+

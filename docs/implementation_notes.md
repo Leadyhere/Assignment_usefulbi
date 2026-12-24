@@ -161,3 +161,9 @@ backend/rag.py reads headings from three synthetic policy files, indexes 17 chun
 
 Local model installation: all-minilm 45 MB; qwen3:1.7b was already present. Indexing succeeded with 17 sections. The first parser failed on an em dash in the source heading, so section IDs now come from the heading's first token. Run `python -m backend.rag` after any policy or embedding-model change; old chunks are replaced. Phase 8's agent is separate.
 
+## Phases 8 and 9 (25 December 2026)
+
+backend/agent.py runs a bounded model-selected tool loop: the model emits only a tool name; server maps that name to scoped, parameterized reads and a draft call. The trace is persisted in agent_runs; the draft links its run ID. The independent approval and audit service is unchanged. A simulated FIX is evaluated before draft creation, so an invalid or absent human-confirmed tag cannot become pending. Exceptions still follow server eligibility, date and owner checks. Dual mode optionally calls Groq once for JSON agreement; no hosted credentials are stored in Git and the default is local. Failures retain a trace and create no pending proposal. Frontend shows the trace in proposal review.
+
+infra/evaluate.py defines 15 source-linked questions with three unsupported topics. Initial14/15 exposed an ambiguous exception question; after specifying public website bucket scope, the corresponding EXC-02 answer passed. Final local result15/15 expected,15/15 source-valid,3/3 unsupported abstentions. See docs/rag_evaluation.json. Real agent smoke: a fictional unencrypted bucket yielded search_policy,get_violation,get_resource,draft_remediation and one pending proposal. Model selected actual tool names; test integration uses injected choices. Full CI and Docker evidence are recorded in docs/verification.md.
+
