@@ -149,3 +149,6 @@ User requested robust CI after repeated red runs. Root cause in inspected runs: 
 ## ADR40 - Consistent simulation evidence and bounded HTTP inputs
 
 A simulated tag correction must update both its normalized tags and its flattened evidence field. Otherwise an approved environment change reports two different after-values despite a correct rule result. Keep history immutable and test both representations. Bound pagination and identifiers before SQL so invalid extreme input is a422 client error rather than a misleading503. Label the violation date default Latest snapshot to match the actual API contract. Changes verified with regression tests during the24 December phase6 audit.
+
+ADR41: Use one policy section as a chunk because the corpus has 17 short, individually cited clauses. Use pgvector and small Ollama all-minilm for local embeddings; qwen3:1.7b selects a cited section. Require vector similarity plus lexical overlap and display exact policy wording to prevent unsupported model additions. Retain a clear abstention for absent topics. No real company policies or records are indexed. Re-index explicitly after edits.
+

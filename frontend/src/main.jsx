@@ -8,7 +8,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import { api, setToken } from "./api";
-import { Login, Dashboard, Violations, Workflow, Quality } from "./pages";
+import { Login, Dashboard, Violations, Workflow, Quality, PolicyChat } from "./pages";
 import "./styles.css";
 
 function App() {
@@ -64,6 +64,7 @@ function App() {
             <NavLink to="/approvals">Approval queue</NavLink>
           )}
           <NavLink to="/quality">Data quality</NavLink>
+          <NavLink to="/chat">Policy chat</NavLink>
         </nav>
         <div className="sidebar-bottom">
           <p>
@@ -105,6 +106,7 @@ function App() {
               }
             />
             <Route path="/quality" element={<Quality />} />
+            <Route path="/chat" element={<PolicyChat />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </div>
@@ -120,3 +122,4 @@ createRoot(document.getElementById("root")).render(
     <App />
   </BrowserRouter>,
 );
+

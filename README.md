@@ -133,3 +133,10 @@ git status
 ```
 
 If you have since made your own commits or staged changes, inspect/save them before following these initial-repository instructions. Future work should use a feature branch and PR, with the exact PR head green before merging. A rerun of an old failed workflow still tests that old commit.
+
+## Phase 7: policy retrieval and cited chat
+
+Run `ollama pull all-minilm` and retain `qwen3:1.7b`. With PostgreSQL running, run `\.venv\Scripts\python.exe -m backend.rag` to index the 17 sections. This is idempotent. Start API/UI as usual, sign in, open Policy chat. Ask `Why must an s3 bucket be encrypted?` and try `What is the vacation leave policy?`. The API and Ollama must run on the laptop; Docker API reaches laptop Ollama at `host.docker.internal:11434`. Configure `OLLAMA_URL`, `EMBED_MODEL`, `CHAT_MODEL` through environment only. No hosted provider is required.
+
+The index stores each section as one chunk, source revision 1, model name and a vector in PostgreSQL. A question gets an embedding, retrieves three nearest sections, then applies similarity and keyword overlap gates. The local chat model selects cited sections. The returned answer is copied from the cited source, rather than trusting unchecked generated wording; unsupported questions return an explicit abstention. Sources are fictional AI-assisted drafts, pending student review. The user must not treat the chat as a real company policy oracle.
+

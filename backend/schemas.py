@@ -123,6 +123,23 @@ class Citation(BaseModel):
     excerpt: str
 
 
+class ChatQuestion(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+    document_id: Literal["tagging", "governance", "exceptions"] | None = None
+
+    @model_validator(mode="after")
+    def nonblank(self):
+        if len(self.question.strip()) < 3:
+            raise ValueError("Question must contain at least three characters")
+        return self
+
+
+class ChatAnswer(BaseModel):
+    answer: str
+    supported: bool
+    citations: list[Citation]
+
+
 class Remediation(BaseModel):
     id: int
     violation_id: int
@@ -145,3 +162,4 @@ class Remediation(BaseModel):
 class RemediationDetail(Remediation):
     audit: list[dict]
     exception: dict | None
+
