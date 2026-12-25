@@ -77,6 +77,8 @@ Phase7 PR run51525810995 passed (51 tests,82.72% backend coverage, browser,3 ima
 Phases 8-9 checkpoint (25 December): PR5 merged at 78a121902dbf746710006e197c2bed626a03cfbe after full hosted run51586703947: 56 Python tests,82.44% backend coverage, browser, all three Docker image builds and full Compose smoke. Local RAG evaluation:15/15 expected,15/15 source-valid,3/3 unsupported abstentions (docs/rag_evaluation.json). Two actual local Ollama agent runs yielded pending synthetic drafts and traces; one after supplying prior evidence to the model. Optional Groq dual mode was only tested for missing-key fail-closed, not called with a real key. Private-value scan of proposed source yielded zero matches; read-only scan of12 earlier public commits found no obvious key patterns or private-key filenames. Post-merge main run51587365024 remains the final gate. Deep testing and final documents follow in the next session.
 # Deep assignment audit, 24 December 2026
 
+Publication checkpoint: PR #6 passed every hosted CI step at head `9f97e8eac7796ec7edfbf19b4e583452beba24b7` (run 51593510528) and merged as `4b59965f3b96bdd855454d917e791835a5cbb6b2`. The main push workflow also passed all steps (run 51594137602). The local Windows browser assertion passed, but its Playwright command hung during teardown and was interrupted; hosted browser integration completed successfully. This post-merge note is local until the next documentation publication.
+
 Compared the application with the confidential assignment and student guidelines in the ignored local pack. This section supersedes earlier phase-specific pending statements. The assignment pack and personalized notes remain outside the public repository.
 
 | Requirement | Current evidence | Limit |
