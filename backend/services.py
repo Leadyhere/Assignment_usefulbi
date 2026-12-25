@@ -35,7 +35,7 @@ def filters(values, mapping):
 
 
 def posture(
-    account=None, team=None, rule=None, from_date=None, to_date=None, group_by="account"
+    account=None, team=None, rule=None, from_date=None, to_date=None, group_by="account", snapshot_date=None
 ):
     parts, params = filters(
         locals(), {"account": "d.account", "team": "d.team", "rule": "d.rule_code"}
@@ -56,7 +56,8 @@ def posture(
     for r in rows:
         r["score"] = score(r["passed"], r["failed"])
     column = {"account": "d.account", "team": "d.team", "rule": "d.rule_code"}[group_by]
-    end = rows[-1]["day"] if rows else None
+    selected = next((row for row in rows if row["day"] == snapshot_date), None) if snapshot_date else (rows[-1] if rows else None)
+    end = selected["day"] if selected else None
     groups = []
     if end:
         groups = query(
@@ -67,7 +68,7 @@ def posture(
         for r in groups:
             r["score"] = score(r["passed"], r["failed"])
     return {
-        "latest": rows[-1] if rows else None,
+        "latest": selected,
         "trend": rows,
         "groups": groups,
         "group_by": group_by,

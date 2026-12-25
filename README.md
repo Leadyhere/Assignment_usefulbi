@@ -65,6 +65,8 @@ Open http://127.0.0.1:8080. Stop the locally running Uvicorn process first if po
 
 Rule families: owner, team, environment presence/value, cost centre, project, production classification, bucket encryption, volume encryption, private buckets, approved regions and idle age. See `architecture.md` for thresholds and applicability.
 
+On Overview, select **Snapshot date** (for example `2026-11-23`) or click a bar in the 30-day chart. The score, passed/failed counts and account/team/rule breakdown use that selected day; the full chart stays visible for comparison. **Latest snapshot** restores the most recent stored date. This does not create new observations.
+
 Date selection example:
 
 ```powershell

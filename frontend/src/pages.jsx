@@ -205,10 +205,11 @@ export function Dashboard() {
   const [account, setAccount] = useState(""),
     [team, setTeam] = useState(""),
     [rule, setRule] = useState(""),
+    [date, setDate] = useState(""),
     [group, setGroup] = useState("account");
   const options = useData("/filters");
   const state = useData(
-    "/posture?" + qs({ account, team, rule, group_by: group }),
+    "/posture?" + qs({ account, team, rule, snapshot_date: date, group_by: group }),
   );
   const latest = state.data?.latest;
   return (
@@ -247,11 +248,19 @@ export function Dashboard() {
                 label: r.title,
               }))}
             />
+            <Select
+              label="Snapshot date"
+              value={date}
+              onChange={setDate}
+              values={options.data.dates}
+              emptyLabel="Latest snapshot"
+            />
             <button
               onClick={() => {
                 setAccount("");
                 setTeam("");
                 setRule("");
+                setDate("");
               }}
             >
               Reset filters
@@ -318,10 +327,14 @@ export function Dashboard() {
                     <div className="bar-column" key={r.day}>
                       <div
                         tabIndex="0"
-                        className="bar"
+                        role="button"
+                        aria-pressed={r.day === latest.day}
+                        className={`bar${r.day === latest.day ? " selected" : ""}`}
                         style={{ height: `${r.score || 0}%` }}
                         title={`${r.day}: ${r.score}%`}
                         aria-label={`${r.day}: ${r.score}%`}
+                        onClick={() => setDate(r.day)}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDate(r.day); } }}
                       >
                         <span>{r.score}%</span>
                       </div>
@@ -335,14 +348,14 @@ export function Dashboard() {
                 </div>
               </div>
               <div className="chart-caption">
-                {state.data.trend[0].day} - {latest.day}
+                  {state.data.trend[0].day} - {state.data.trend.at(-1).day} / selected: {latest.day}
               </div>
             </section>
             <section className="panel">
               <div className="panel-heading">
                 <div>
                   <h2>Where to focus</h2>
-                  <p>Latest snapshot, grouped for accountability</p>
+                  <p>{latest.day} snapshot, grouped for accountability</p>
                 </div>
                 <select
                   aria-label="Group by"

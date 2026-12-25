@@ -25,6 +25,11 @@ test("engineer investigation, independent approval, responsive real-data screens
   });
   await login("engineer", "ENGINEER_PASSWORD");
   await expect(page.locator(".bar")).toHaveCount(30);
+  await page.getByLabel("Snapshot date", { exact: true }).selectOption("2026-11-23");
+  await expect(page.locator(".date-stat")).toHaveText("2026-11-23");
+  await expect(page.getByText("2026-11-23 snapshot, grouped for accountability")).toBeVisible();
+  await page.getByLabel("Snapshot date", { exact: true }).selectOption("");
+  await expect(page.locator(".date-stat")).toHaveText("2026-11-30");
   await page.screenshot({
     path: "test-results/dashboard-1280.png",
     fullPage: true,

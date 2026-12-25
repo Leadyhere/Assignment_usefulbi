@@ -74,5 +74,11 @@ Phase8/9 checkpoint: bounded model-selected tool agent, linked pending draft/tra
 Phases8-9 merged in PR5, main78a121902dbf746710006e197c2bed626a03cfbe. Full PR CI51586703947 green:56 tests,82.44% coverage, browser and Docker smoke. Local evaluation15/15 and two real agent traces. Main CI51587365024 pending. Next deep testing then phase10 deliverables. Local Git metadata still unreconciled; see README. Groq dual mode has no live key test.
 # Current audit checkpoint - 24 December 2026
 
+PR #6 passed complete CI run 51593510528 at head 9f97e8eac7796ec7edfbf19b4e583452beba24b7 and merged as main 4b59965f3b96bdd855454d917e791835a5cbb6b2. Post-merge main run 51594137602 also passed all steps. The local Playwright case passed but command teardown hung and was interrupted; hosted integration passed. These two checkpoint lines are local until next documentation publish.
+
 User requested deep company-criteria testing after phases 7-9. Latest local revision: 58 Python tests passed, backend coverage 82.33%, Ruff clean; React production build and full real-browser engineer/approver test passed. Local RAG 18/18 expected/source-valid, retrieval hit@3 15/15 answerable, 3/3 unsupported abstentions. Ten real Ollama agent runs gave 10/10 valid citations. Added persisted tool inputs and visible proposed steps; TAG-08 production mandatory-tags summary resolved company example question without adding an executable rule. Updated project_requirements.md, phases.md, docs/verification.md and implementation notes. Pending: publish current fixes, hosted CI, 8 GB clean clone, final secret scan, Word/PPT/screenshot deliverables and student policy/code review. Do not claim phase 10 complete.
+
+# 25 December 2026 - date selection
+
+User requested navigation across the 30 synthetic daily snapshots on Overview. Added a `snapshot_date` query to `/posture`, keeping the full trend and grouping for the selected day; added Overview dropdown and clickable/keyboard chart bars, selected styling and reset. Added API and Playwright regression assertions. Local verification and publication status follow in current turn; demo database passwords were changed locally to requested simple values and `.env` was not changed. Do not publish private credentials.
 

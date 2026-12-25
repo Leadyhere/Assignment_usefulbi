@@ -49,13 +49,14 @@ def posture(
     account: str | None = None,
     team: str | None = None,
     rule: str | None = None,
+    snapshot_date: date | None = None,
     from_date: date | None = None,
     to_date: date | None = None,
     group_by: Literal["account", "team", "rule"] = "account",
 ) -> dict:
     if from_date and to_date and from_date > to_date:
         raise HTTPException(422, "Start date must precede end date")
-    return s.posture(account, team, rule, from_date, to_date, group_by)
+    return s.posture(account, team, rule, from_date, to_date, group_by, snapshot_date)
 
 
 @compliance.get("/filters")
@@ -201,4 +202,3 @@ def approve(ident: RecordId, body: Decision, user: User = Depends(approver)) -> 
 @workflow.post("/remediations/{ident}/reject", response_model=Remediation)
 def reject(ident: RecordId, body: Decision, user: User = Depends(approver)) -> dict:
     return s.decide(ident, body, user, False)
-

@@ -430,6 +430,11 @@ form {
 .bar:focus {
   background: #2c6247;
 }
+.bar.selected {
+  background: #17583d;
+  outline: 2px solid #17583d;
+  outline-offset: 2px;
+}
 .bar span {
   display: none;
   position: absolute;

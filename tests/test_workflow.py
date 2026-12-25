@@ -83,6 +83,14 @@ def test_auth_and_views(accounts):
     )
     posture = c.get("/posture", headers=t[0]).json()
     assert len(posture["trend"]) == 30
+    day = c.get("/posture?snapshot_date=2026-11-23&group_by=account", headers=t[0]).json()
+    assert day["latest"]["day"] == "2026-11-23"
+    assert len(day["trend"]) == 30
+    assert sum(group["passed"] for group in day["groups"]) == day["latest"]["passed"]
+    assert sum(group["failed"] for group in day["groups"]) == day["latest"]["failed"]
+    assert c.get("/posture?snapshot_date=not-a-date", headers=t[0]).status_code == 422
+    empty_day = c.get("/posture?snapshot_date=2026-12-23", headers=t[0]).json()
+    assert empty_day["latest"] is None and len(empty_day["trend"]) == 30
 
 
 def test_fix_independent_approval_and_history(accounts):
