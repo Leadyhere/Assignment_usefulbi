@@ -47,9 +47,9 @@ function Heading({ eyebrow, title, description, action }) {
   return (
     <div className="page-heading">
       <div>
-        <div className="eyebrow">{eyebrow}</div>
+        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
         <h1>{title}</h1>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
       {action}
     </div>
@@ -532,7 +532,18 @@ export function Violations() {
   );
 }
 
+const confirmedTagFields = {
+  OWNER_REQUIRED: "owner",
+  TEAM_REQUIRED: "team",
+  ENV_REQUIRED: "environment",
+  ENV_ALLOWED: "environment",
+  COST_CENTER_REQUIRED: "cost centre",
+  PROJECT_REQUIRED: "project",
+  PROD_CLASSIFICATION: "data classification",
+};
+
 function DraftPanel({ resource: r, close }) {
+  const tagField = confirmedTagFields[r.rule_code];
   const [kind, setKind] = useState("FIX"),
     [value, setValue] = useState(""),
     [note, setNote] = useState(""),
@@ -544,6 +555,16 @@ function DraftPanel({ resource: r, close }) {
     [saved, setSaved] = useState(null);
   async function submit(e, agentMode = false) {
     e.preventDefault();
+    if (kind === "EXCEPTION" && (!owner.trim() || !controls.trim() || !note.trim())) {
+      setError("A temporary exception needs a responsible owner, compensating controls, and a reason.");
+      return;
+    }
+    if (kind === "FIX" && tagField && !value.trim()) {
+      setError(`Enter the verified ${tagField} tag value before requesting a simulated fix.`);
+      return;
+    }
+    const form = agentMode ? e.currentTarget.form : e.currentTarget;
+    if (!form.reportValidity()) return;
     setBusy(true);
     setError("");
     const start = new Date();
@@ -629,11 +650,12 @@ function DraftPanel({ resource: r, close }) {
             </label>
             {kind === "FIX" ? (
               <label>
-                Confirmed tag value (for tag corrections)
+                {tagField ? `Confirmed ${tagField} tag value` : "Confirmed tag value (for tag corrections)"}
                 <input
                   value={value}
                   onChange={(e) => setValue(e.target.value)}
-                  placeholder="Leave empty for configuration fixes"
+                  placeholder={tagField ? `Enter the verified ${tagField}` : "Leave empty for configuration fixes"}
+                  required={Boolean(tagField)}
                   maxLength={120}
                 />
               </label>
@@ -945,6 +967,18 @@ function ReviewPanel({ id, user, close, changed }) {
   );
 }
 
+const qualityCheckLabels = {
+  file_date: "Dates match the file date",
+  json_array: "File contains a list of records",
+  recognized_region_type: "Known regions and resource types",
+  required_fields: "Required fields are present",
+  row_count: "Expected number of records",
+  schema_and_dates: "Valid fields and dates",
+  source_checksum: "File matches its saved checksum",
+  stable_identity: "Resource identity is unchanged across days",
+  unique_identity: "No duplicate resource IDs",
+};
+
 export function Quality() {
   const [page, setPage] = useState(1),
     [passed, setPassed] = useState("");
@@ -954,7 +988,6 @@ export function Quality() {
       <Heading
         eyebrow="PIPELINE CONFIDENCE"
         title="Data quality"
-        description="Persisted checks separate malformed inputs from valid policy violations."
       />
       <div className="filters">
         <Select
@@ -977,21 +1010,19 @@ export function Quality() {
               <table>
                 <thead>
                   <tr>
-                    <th>Snapshot</th>
+                    <th>File date</th>
                     <th>Check</th>
                     <th>Result</th>
-                    <th>Details</th>
                   </tr>
                 </thead>
                 <tbody>
                   {state.data.items.map((r) => (
                     <tr key={r.id}>
                       <td>{r.snapshot_date}</td>
-                      <td>{label(r.check_name)}</td>
+                      <td>{qualityCheckLabels[r.check_name] || label(r.check_name)}</td>
                       <td>
                         <Pill value={r.passed ? "PASS" : "FAIL"} />
                       </td>
-                      <td>{r.detail}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1030,15 +1061,15 @@ export function PolicyChat() {
     }
   }
   return <>
-    <Heading eyebrow="POLICY LIBRARY" title="Ask the policy" description="Answers use the fictional project policies and show their source sections." />
-    <section className="panel">
+    <Heading title="Ask the policy" />
+    <section className="panel policy-chat-panel">
       <form onSubmit={submit}>
         <Select label="Document" value={documentId} onChange={setDocumentId} values={["tagging", "governance", "exceptions"]} />
         <label>Question<textarea required minLength={3} maxLength={500} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Why does a bucket need encryption?" /></label>
         <button className="primary" disabled={busy || question.trim().length < 3}>{busy ? "Searching policies." : "Ask"}</button>
       </form>
       {error && <div className="error" role="alert">{error}</div>}
-      {response && <div aria-live="polite"><h2>{response.supported ? "Policy answer" : "No supported answer"}</h2><p style={{whiteSpace:"pre-wrap"}}>{response.answer}</p>{response.citations.map((c) => <blockquote key={c.document_id + c.section}><strong>{c.document_id} / {c.section} / revision {c.source_revision}</strong><p>{c.excerpt}</p></blockquote>)}</div>}
+      {response && <div className="policy-chat-result" aria-live="polite"><h2>{response.supported ? "Policy answer" : "No supported answer"}</h2><p style={{whiteSpace:"pre-wrap"}}>{response.answer}</p>{response.citations.map((c) => <blockquote key={c.document_id + c.section}><strong>{c.document_id} / {c.section} / revision {c.source_revision}</strong><p>{c.excerpt}</p></blockquote>)}</div>}
     </section>
   </>;
 }
