@@ -51,7 +51,7 @@ test("engineer investigation, independent approval, responsive real-data screens
     page.getByRole("heading", { name: "Violation explorer", exact: true }),
   ).toBeVisible();
   await page.getByLabel("Rules", { exact: true }).selectOption("OWNER_REQUIRED");
-  await expect(page.locator("tbody tr").first()).toContainText("Owner");
+  await expect(page.locator("tbody tr").first()).toContainText("OWNER_REQUIRED");
   await page.locator("tbody tr").first().getByRole("button", { name: "Review" }).click();
   await page.getByRole("button", { name: "Investigate with local agent" }).click();
   await expect(page.getByRole("alert")).toContainText("verified owner tag value");
