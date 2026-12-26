@@ -1,5 +1,9 @@
 # PolicyGuard - Project requirements
 
+## Current acceptance reconciliation — 26 December 2026
+
+The detailed checklist below was drafted during earlier phases and retains its historical wording. Current implementation and evidence: FR-M01–07 implemented locally; 59 Python tests passed with 82.42% backend coverage, local Ruff/pip check/React build passed, RAG evaluation 18/18 with three unsupported abstentions, ten agent citation samples, and the user confirmed fresh clone startup on this 8 GB laptop in under 30 minutes excluding model download. AC-06 is local-only, with **no AWS IAM policy deployed/tested**. AC-07 is user-reported timing without a saved timer. AC-08 passed on the pre-review main (`1de30e5`, run `51926750753`) but requires exact-head CI for this final-review revision. AC-14 has a bounded read-only scan of 25 commits/141 blobs with no common secret patterns flagged, not an exhaustive guarantee. The Word runbook and README are drafted; slides, screenshots, student review/teach-back and final-revision CI remain pending. This paragraph supersedes stale statuses below.
+
 Last updated: 24 December 2026.
 Status: phases 1-9 implemented. The 24 December deep audit found 58 passing Python tests, 82.33% backend coverage, 18/18 local RAG evaluation answers, 15/15 retrieval hit@3 and 10/10 real agent samples with valid policy citations. Current revision CI and final documents remain pending; see docs/verification.md.
 
@@ -113,26 +117,26 @@ Proposed rule catalog: owner, team, environment, valid environment value, cost c
 | AC-04 | Non-approver403 and approved audit | Verified API integration and browser workflow |
 | AC-05 | Thirty-day trend | Verified API and real browser |
 | AC-06 | IAM policy used has zero write/delete actions; include evidence in runbook | Local-only: no IAM policy used; document this and a read-only reference policy, without claiming an AWS test |
-| AC-07 | Clean clone starts via documented Compose steps within 30 minutes on 8 GB RAM, excluding model download | Pending |
-| AC-08 | Final-revision CI lint/tests pass on pushes and PRs | Pending |
-| AC-09 | Backend coverage at least60% | 82.33% with58 Python tests at latest local revision |
+| AC-07 | Clean clone starts via documented Compose steps within 30 minutes on 8 GB RAM, excluding model download | User confirms success under 30 minutes on this laptop; exact stopwatch output not saved |
+| AC-08 | Final-revision CI lint/tests pass on pushes and PRs | Previous main green; final-review revision CI to be verified |
+| AC-09 | Backend coverage at least60% | 82.42% with 59 Python tests at latest local revision |
 | AC-10 | Swagger request/response schemas | Implemented including AI endpoints |
 | AC-11 | Authentication401 and wrong-role403 | Verified, including expired tokens |
 | AC-12 | At least 15 RAG questions, three or more unsupported, all unsupported declined | 18/18 answers, retrieval hit@3 15/15, 3/3 unsupported abstentions locally |
 | AC-13 | Every agent run has a stored, viewable tool trace | Stored tool inputs/outputs and final recommendation; API/UI tests; actual runs sampled |
-| AC-14 | No secrets anywhere in Git history | Pending final history check; .gitignore exists |
+| AC-14 | No secrets anywhere in Git history | Bounded read-only scan of 25 commits/141 blobs found no common secret patterns; exhaustive guarantee not claimed |
 
 ## 9. Deliverables and rubric-specific evidence
 
 - [ ] Accessible reviewer GitHub repository: all code, schema/initialization, tests, Docker/CI, generator/sample, .env.example, README, screenshots and setup instructions.
 - [ ] 8-12-slide .pptx using supplied template: candidate, problem, objectives, solution, architecture, stack, data, AI/agent, demo, impact, challenges/learnings and future work.
-- [ ] .docx technical runbook using supplied template: executive summary, requirements, HLD/LLD, architecture/ER diagrams, component design, schema, APIs, pipeline, RAG/agent, security, setup/deployment, testing/results, troubleshooting, limitations and future work.
+- [x] .docx technical runbook drafted from supplied template with executive summary, requirements, HLD/LLD, architecture/ER diagrams, component design, schema, APIs, pipeline, RAG/agent, security, setup/deployment, testing/results, troubleshooting, limitations and future work; visual page review remains pending.
 - [x] At least three architecture decision records with alternatives and trade-offs, stored in architecture.md initially.
 - [ ] Business KPIs and outcomes linked to required features; impact measured in our tests or clearly labelled estimates.
 - [ ] Document assumptions, exclusions and data lineage. Keep diagrams consistent with final code.
 - [ ] Rehearse a 15-minute integrated demo and explanation of design decisions.
 - [ ] Keep confidential assignment pack/templates outside a public code repository.
-- [ ] Use the supplied README structure for final submission; current README is an interim dataset guide.
+- [x] README rewritten with the supplied 13-section submission structure; final revision CI to be verified.
 
 ## 10. Optional features and remaining design decisions
 

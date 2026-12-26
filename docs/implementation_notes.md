@@ -1,5 +1,7 @@
 # PolicyGuard: implementation walkthrough to study later
 
+**Current note, 26 December 2026:** This is a cumulative learning log. Early paragraphs describe the phase-6 manual-only state and are historical; phases 7–9 below describe implemented RAG and the agent. The source, current `architecture.md` and Word runbook define the present behavior. The local final-review revision additionally rejects manual tag-fix drafts without a human-confirmed value, gives agent-created drafts the correct audit label, and passes 59 Python tests with 82.42% backend coverage. The user confirmed fresh setup under 30 minutes on the actual 8 GB laptop. Publication/current-revision CI and student teach-back are pending.
+
 Updated 23 December 2026. This records substantial ChatGPT/Codex assistance. Implementation and student understanding are separate: the student still needs to review, practise, and explain this code. Do not describe generated code as independently authored.
 
 ## 1. What the application does
@@ -8,7 +10,7 @@ Imagine a company has storage buckets, disk volumes and virtual machines. Its fi
 
 Example: a November 30 bucket has encrypted=false. Bronze preserves that original JSON. Silver stores its fields in typed PostgreSQL columns. Gold records BUCKET_ENCRYPTION=FAIL. The dashboard shows the failure. An engineer submits a proposal with the corresponding governance-policy section. An approver reviews it. The application copies the observation in memory, sets encrypted=true in the copy, reevaluates the rules, and stores that projected result alongside an audit record. The actual November 30 observation still says false.
 
-The current proposal is a **manual policy template**, not an AI agent. Phase 7 adds retrieval/chat; phase 8 adds actual model-selected tools. The UI says this explicitly.
+At the phase-6 checkpoint the proposal was a **manual policy template**. The current application also supports local policy retrieval/chat and an actual bounded model-selected agent. Manual and agent drafts share the same independent approval service; the UI labels their source.
 
 ## 2. High-level flow and boundaries
 
@@ -131,7 +133,7 @@ CI uses a disposable PostgreSQL service and intentionally disposable test creden
 7. Read each React helper and follow one filter request. What happens when the session expires?
 8. Regenerate a cloned dataset and run the pipeline twice. Why do the second run's counts stay fixed?
 9. Read the tests and change one policy in a separate experiment. Which tests should fail and why?
-10. Explain which parts still need RAG/agent implementation. A policy excerpt in a manual draft is not proof of model reasoning or retrieval evaluation.
+10. Explain the implemented RAG and agent paths. Why is a policy excerpt in a manual draft different from a model-selected tool trace or retrieval evaluation?
 
 Record student answers and unresolved questions here after the walkthrough; none are marked understood yet.
 

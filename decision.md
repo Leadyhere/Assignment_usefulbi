@@ -1,5 +1,13 @@
 # PolicyGuard - Decision register (ADR log)
 
+## Current decision reconciliation — 26 December 2026
+
+This file preserves historical proposals and their original dates; **their old Planned or pending labels are not current status**. The source and current `architecture.md` supersede tentative names and paths below. The implementation uses Psycopg and explicit SQL (not SQLAlchemy), `backend/rag.py` and `backend/agent.py` (not a separate `ai/` package), local Ollama by default and optional agent-only Groq dual review (not hosted-only chat). Seventeen original policy sections became eighteen after TAG-08. The local setup/CI evidence is in `docs/verification.md` and the current delivery status is in `phases.md`.
+
+ADR-43 (implemented locally, final CI pending): reject manual tag FIX drafts with no human-confirmed replacement value before creating a pending row. Configuration fixes need no value. This matches the agent's earlier guard and avoids dead-end approvals; a regression test checks no draft was persisted. Agent-created proposals now have accurate audit wording instead of being labelled manual.
+
+ADR-44 (documented): the project remains a local, synthetic simulation with immutable historical Gold scores. A reported fresh setup under 30 minutes on the user's 8 GB laptop supports AC-07, but the exact timer was not captured. The user authorized publication and final CI after local review. Optional Groq dual mode has no real-key evidence.
+
 Last updated: 23 December 2026 (Asia/Kolkata).
 
 Purpose: record significant project decisions and why they were made. ADR means Architecture Decision Record. Read this alongside architecture.md (how the system is designed), project_requirements.md (what must be built) and memory.md (actual progress).
@@ -14,7 +22,7 @@ All entries below were recorded on 22 December 2026 from the assignment, project
 |---|---|---|---|
 | ADR-01 | Complete all mandatory features; personal target 31 Dec, official deadline 2 Jan. Planned | Meet the company's full rubric. Optional features must not displace required work; compressed 25-41 hour schedule risks delays. | User direction and brief; track actual progress in phases.md. |
 | ADR-02 | Local Docker Compose deployment; no real AWS scan initially. Planned | Brief accepts local execution; avoids cloud cost and credentials. Alternative real AWS adds integration and operational effort; no live-cloud demo in initial scope. | Assistant proposal aligned with brief; verify clean-clone startup on 8 GB RAM. |
-| ADR-03 | Python seeded synthetic generator, 3,000 stable identities x 30 daily snapshots. Implemented/verified | Generates reproducible fictional history in one run without real resources, AI calls or waiting 30 days. Seed 42; 1-30 Nov 2026 chosen as simulated dates. Trade-off: simplified fixed population and configuration changes. | User requested immediate generation; assistant chose seed, dates, schema details and simulation probabilities. Counts, checksums and full rerun verified; six generator tests passed. |
+| ADR-03 | Python seeded synthetic generator, 3,000 stable identities × 30 daily snapshots. Implemented/verified | Generates reproducible fictional history in one run without real resources, AI calls or waiting 30 days. Seed 42; 1-30 Nov 2026 chosen as simulated dates. Trade-off: simplified fixed population and configuration changes. | User requested immediate generation; assistant chose seed, dates, schema details and simulation probabilities. Counts, checksums and full rerun verified; six generator tests passed. |
 | ADR-04 | One Bronze JSON file per day; small sample and manifest; raw snapshots ignored by Git. Implemented/verified locally | Daily partitions are easy to inspect and process on limited RAM. Alternative single 90k-row file is less convenient for partition reruns. Manifest supports integrity checks; generator recreates raw data. | Assistant design; 30 dated files, 90,000 records, 36,681,023 bytes including sample/manifest; Git history check still pending. |
 | ADR-05 | Bronze -> typed Silver -> deterministic Gold; process daily partitions. Planned (Bronze exists) | Separate original inputs, clean records and business results; preserve lineage. Avoid invalid data being confused with policy violations. Idempotent loading prevents duplicates. | Assignment and assistant design; verify at least five persisted quality checks, data lineage and pipeline reruns. |
 | ADR-06 | Evaluate policies using ordinary Python rule functions, not LLM scoring. Planned | Predictable, auditable and cheaper than 90,000 model requests. Alternative LLM-based scoring could vary across runs. Trade-off: maintain explicitly defined rules and applicability. | Assistant design; implement/test at least 12 rules and reproducible score calculation. |
@@ -56,11 +64,11 @@ Database design decisions added 23 December 2026 (assistant proposals, planned; 
 - Draft, pending, approved simulated execution, granted exception and rejection transitions; transactional audit and concurrent approval handling.
 - Precise model IDs, local embedding selection, tool-call compatibility, timeout/step/context budgets, Docker and dependency versions. These require actual setup/verification; do not claim a specific model fits laptop yet.
 
-## ADR-29 - Version-1 policy catalog and equal-weight score (23 December 2026)
+## ADR-29 — Version-1 policy catalog and equal-weight score (23 December 2026)
 
 Proposed, assistant-drafted; student review pending. Seven tagging and five configuration checks using existing dataset fields, stable policy IDs, explicit applicability and severity. Allow ap-south-1/ap-southeast-1, production/staging/development; 30-day idle cutoff for instances/volumes. Equal-weight applicable check score is explainable and reproducible; severity remains a separate priority indicator. Alternative weighted scoring would require justified weights; inferring missing tags could hide violations. Verify 12 positive and negative rule tests, applicability, boundary values, aggregate count correctness and exact policy-document alignment. No implementation or score computed.
 
-## ADR-30 - Temporary exception baseline (23 December 2026)
+## ADR-30 — Temporary exception baseline (23 December 2026)
 
 Proposed assistant choice, fictional policy: maximum 30 calendar days, documented scope/owner/reason/controls, public website exception considered only for explicit public classification and documented need, no missing-owner waiver, no automatic renewal. Officer approval required. Technical FAIL stays visible; any simulated fix's projection stays separate from history. Alternative overriding score would misrepresent compliance. Verify role/state/date conditions, expiry, audit and immutable history in workflow tests. State machine subsequently proposed in ADR-31.
 
@@ -153,9 +161,9 @@ A simulated tag correction must update both its normalized tags and its flattene
 ADR41: Use one policy section as a chunk because the corpus has 17 short, individually cited clauses. Use pgvector and small Ollama all-minilm for local embeddings; qwen3:1.7b selects a cited section. Require vector similarity plus lexical overlap and display exact policy wording to prevent unsupported model additions. Retain a clear abstention for absent topics. No real company policies or records are indexed. Re-index explicitly after edits.
 
 ADR42: Bound the local agent to a single synthetic violation, four allowlisted tool names, six model turns, 170 seconds, and one concurrent local inference. The model selects names; the server supplies inputs and validates cited evidence and draft eligibility. Persist failures and tool traces. An optional Groq second opinion is strict: no key, timeout or disagreement creates a draft. Human approval remains separate from either model's agreement.
-# ADR 41 - Evidence-first assignment audit (24 December 2026)
+# ADR 41 — Evidence-first assignment audit (24 December 2026)
 
-The company example asks for all mandatory production tags. The individual TAG-01-07 rules existed, but the policy retriever answered with classification only. Add a documented TAG-08 summary section that names the six mandatory tags and explicitly says it is not a new executable check. Reindex the existing local policy store. Preserve twelve deterministic rules and a non-fabricated history.
+The company example asks for all mandatory production tags. The individual TAG-01–07 rules existed, but the policy retriever answered with classification only. Add a documented TAG-08 summary section that names the six mandatory tags and explicitly says it is not a new executable check. Reindex the existing local policy store. Preserve twelve deterministic rules and a non-fabricated history.
 
 Record allowlisted agent tool inputs alongside outputs so the stored trace is useful for review, without recording model hidden reasoning. Offer concrete proposed steps as advisory text; only the authenticated officer can approve a simulated result. Verify ten real local runs and eighteen RAG questions. Withhold clean-clone and final CI claims until measured.
 

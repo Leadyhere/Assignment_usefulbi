@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, qs } from "./api";
 
 const number = (n) => new Intl.NumberFormat().format(n ?? 0);
-const label = (s) => s?.replaceAll("_", " ") || "-";
+const label = (s) => s?.replaceAll("_", " ") || "—";
 function useData(path, revision = 0) {
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
@@ -32,7 +32,7 @@ function Feedback({ state, children }) {
   if (state.loading)
     return (
       <div className="state" role="status">
-        Loading workspace data.
+        Loading workspace data…
       </div>
     );
   if (state.error)
@@ -189,7 +189,7 @@ export function Login({ onLogin, expired }) {
             />
           </label>
           <button className="primary full" disabled={busy}>
-            {busy ? "Signing in." : "Sign in to workspace "}
+            {busy ? "Signing in…" : "Sign in to workspace "}
           </button>
           <p className="hint">
             Use your local engineer or approver credentials. Sessions stay in
@@ -220,7 +220,7 @@ export function Dashboard() {
         description="Observed compliance across your synthetic cloud inventory."
         action={
           <Link className="primary" to="/violations">
-            Explore violations ?
+            Explore violations ↗
           </Link>
         }
       />
@@ -277,7 +277,7 @@ export function Dashboard() {
               <article className="stat feature">
                 <span>Compliance score</span>
                 <strong>
-                  {latest.score ?? "-"}
+                  {latest.score ?? "—"}
                   <small>%</small>
                 </strong>
                 <p>Applicable checks passed</p>
@@ -374,7 +374,7 @@ export function Dashboard() {
                     <div className="progress">
                       <span style={{ width: `${g.score || 0}%` }} />
                     </div>
-                    <b>{g.score ?? "-"}%</b>
+                    <b>{g.score ?? "—"}%</b>
                     <span>{number(g.failed)} failed</span>
                   </div>
                 ))}
@@ -412,7 +412,7 @@ export function Violations() {
         <label className="filter-label">
           Search resource
           <input
-            placeholder="Resource ID."
+            placeholder="Resource ID…"
             value={values.search || ""}
             onChange={(e) => change("search", e.target.value)}
           />
@@ -606,7 +606,7 @@ function DraftPanel({ resource: r, close }) {
         <div className="panel-heading">
           <h2>Review violation</h2>
           <button aria-label="Close review" onClick={close}>
-            x
+            ×
           </button>
         </div>
         <Pill value={r.severity} />
@@ -705,10 +705,10 @@ function DraftPanel({ resource: r, close }) {
               </div>
             )}
             <button className="primary full" disabled={busy}>
-              {busy ? "Submitting." : "Submit for human review"}
+              {busy ? "Submitting…" : "Submit for human review"}
             </button>
             <button type="button" disabled={busy} onClick={(e) => submit(e, true)}>
-              {busy ? "Investigating." : "Investigate with local agent"}
+              {busy ? "Investigating…" : "Investigate with local agent"}
             </button>
           </form>
         )}
@@ -861,7 +861,7 @@ function ReviewPanel({ id, user, close, changed }) {
         <div className="panel-heading">
           <h2>Proposal #{id}</h2>
           <button aria-label="Close proposal" onClick={close}>
-            x
+            ×
           </button>
         </div>
         <Feedback state={state}>
@@ -947,7 +947,7 @@ function ReviewPanel({ id, user, close, changed }) {
                         onClick={() => decide("approve")}
                       >
                         {busy
-                          ? "Saving."
+                          ? "Saving…"
                           : r.kind === "EXCEPTION"
                             ? "Grant exception"
                             : "Approve simulation"}
@@ -1066,7 +1066,7 @@ export function PolicyChat() {
       <form onSubmit={submit}>
         <Select label="Document" value={documentId} onChange={setDocumentId} values={["tagging", "governance", "exceptions"]} />
         <label>Question<textarea required minLength={3} maxLength={500} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Why does a bucket need encryption?" /></label>
-        <button className="primary" disabled={busy || question.trim().length < 3}>{busy ? "Searching policies." : "Ask"}</button>
+        <button className="primary" disabled={busy || question.trim().length < 3}>{busy ? "Searching policies…" : "Ask"}</button>
       </form>
       {error && <div className="error" role="alert">{error}</div>}
       {response && <div className="policy-chat-result" aria-live="polite"><h2>{response.supported ? "Policy answer" : "No supported answer"}</h2><p style={{whiteSpace:"pre-wrap"}}>{response.answer}</p>{response.citations.map((c) => <blockquote key={c.document_id + c.section}><strong>{c.document_id} / {c.section} / revision {c.source_revision}</strong><p>{c.excerpt}</p></blockquote>)}</div>}
