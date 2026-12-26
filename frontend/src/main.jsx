@@ -50,10 +50,6 @@ function App() {
             PolicyGuard<small>Governance workspace</small>
           </div>
         </div>
-        <div className="workspace">
-          <span className="status-dot" />
-          Synthetic cloud inventory
-        </div>
         <nav aria-label="Main navigation">
           <NavLink to="/" end>
             Overview
@@ -67,10 +63,6 @@ function App() {
           <NavLink to="/chat">Policy chat</NavLink>
         </nav>
         <div className="sidebar-bottom">
-          <p>
-            Simulation only
-            <small>Decisions never change real cloud resources.</small>
-          </p>
           <div className="account">
             <span className="avatar">{user.username[0].toUpperCase()}</span>
             <div>
@@ -88,7 +80,6 @@ function App() {
           <span>
             Cloud governance / <strong>PolicyGuard</strong>
           </span>
-          <span className="pill neutral">Local environment</span>
         </header>
         <div className="content">
           <Routes>
@@ -110,9 +101,6 @@ function App() {
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </div>
-        <footer>
-          PolicyGuard / Synthetic data / Human-approved simulations
-        </footer>
       </main>
     </div>
   );
@@ -122,4 +110,3 @@ createRoot(document.getElementById("root")).render(
     <App />
   </BrowserRouter>,
 );
-
