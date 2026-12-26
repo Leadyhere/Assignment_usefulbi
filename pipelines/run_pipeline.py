@@ -5,25 +5,75 @@ from datetime import date
 import hashlib
 import json
 from pathlib import Path
+import yaml
 
 from psycopg.types.json import Jsonb
 from backend.database import connect_database
 from pipelines.generate_synthetic import validate_snapshot, TYPES, REGIONS, TAG_NAMES
 
-RULES = [
-    ("OWNER_REQUIRED", "Resource owner", "HIGH", "TAG-01"),
-    ("TEAM_REQUIRED", "Team tag", "MEDIUM", "TAG-02"),
-    ("ENV_REQUIRED", "Environment tag", "MEDIUM", "TAG-03"),
-    ("ENV_ALLOWED", "Approved environment", "MEDIUM", "TAG-04"),
-    ("COST_CENTER_REQUIRED", "Cost centre", "MEDIUM", "TAG-05"),
-    ("PROJECT_REQUIRED", "Project tag", "LOW", "TAG-06"),
-    ("PROD_CLASSIFICATION", "Production classification", "HIGH", "TAG-07"),
-    ("BUCKET_ENCRYPTION", "Bucket encryption", "HIGH", "GOV-01"),
-    ("VOLUME_ENCRYPTION", "Volume encryption", "HIGH", "GOV-02"),
-    ("BUCKET_PRIVATE", "Private bucket", "HIGH", "GOV-03"),
-    ("REGION_ALLOWED", "Approved region", "HIGH", "GOV-04"),
-    ("IDLE_LIMIT", "Idle resource limit", "MEDIUM", "GOV-05"),
-]
+RULE_FILE = Path(__file__).with_name("rules.yaml")
+# The first YAML edition matches the former hardcoded checks. Fingerprint the
+# parsed definitions, so Windows line endings and harmless formatting do not
+# change the identity of the rule set.
+LEGACY_RULESET_SHA256 = "40464b7aafb73c768df65cd6f57a9a3823e8d830bc6aada1b9feebd6c8cb954a"
+EARLY_FILE_SHA256 = "dc8ccb608932221fc7b31bffd75b56dd70a1ed3c6fbf79b9e21a6fa51e6a2b4a"
+EXPECTED_CODES = (
+    "OWNER_REQUIRED", "TEAM_REQUIRED", "ENV_REQUIRED", "ENV_ALLOWED",
+    "COST_CENTER_REQUIRED", "PROJECT_REQUIRED", "PROD_CLASSIFICATION",
+    "BUCKET_ENCRYPTION", "VOLUME_ENCRYPTION", "BUCKET_PRIVATE",
+    "REGION_ALLOWED", "IDLE_LIMIT",
+)
+CHECK_KEYS = {
+    "tag_present": {"field"},
+    "tag_allowed": {"field", "allowed", "skip_missing", "environment"},
+    "field_equals": {"field", "expected", "types"},
+    "field_allowed": {"field", "allowed"},
+    "idle_within_days": {"days", "types"},
+}
+COMMON_KEYS = {"code", "title", "severity", "section", "check"}
+
+
+def load_rules(path=RULE_FILE):
+    """Read a limited declarative grammar; YAML cannot execute arbitrary code."""
+    try:
+        document = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise ValueError("Rule YAML could not be read") from exc
+    if not isinstance(document, dict) or set(document) != {"version", "rules"} or document["version"] != 1 or type(document["version"]) is not int:
+        raise ValueError("Rule YAML must contain version 1 and rules")
+    rules = document["rules"]
+    if not isinstance(rules, list) or [r.get("code") if isinstance(r, dict) else None for r in rules] != list(EXPECTED_CODES):
+        raise ValueError("Rule YAML must define each supported code once, in order")
+    for r in rules:
+        check = r.get("check")
+        if not isinstance(check, str) or check not in CHECK_KEYS or not COMMON_KEYS <= set(r) or set(r) - COMMON_KEYS - CHECK_KEYS[check]:
+            raise ValueError(f"Unsupported rule definition: {r.get('code')}")
+        if not all(isinstance(r[k], str) and r[k].strip() for k in ("title", "section")) or r["severity"] not in ("HIGH", "MEDIUM", "LOW"):
+            raise ValueError(f"Invalid rule metadata: {r['code']}")
+        field = r.get("field")
+        if check.startswith("tag_") and field not in ("owner", "team", "environment", "cost_center", "project", "data_classification"):
+            raise ValueError(f"Invalid tag field: {r['code']}")
+        if check == "field_equals" and (field not in ("encrypted", "public_access") or type(r.get("expected")) is not bool):
+            raise ValueError(f"Invalid Boolean rule: {r['code']}")
+        if check == "field_allowed" and field != "region":
+            raise ValueError(f"Invalid region rule: {r['code']}")
+        if check in ("tag_allowed", "field_allowed") and (not isinstance(r.get("allowed"), list) or not r["allowed"] or any(not isinstance(v, str) or not v for v in r["allowed"]) or len(set(r["allowed"])) != len(r["allowed"])):
+            raise ValueError(f"Invalid allowed values: {r['code']}")
+        if "types" in r and (not isinstance(r["types"], list) or not r["types"] or any(v not in TYPES for v in r["types"]) or len(set(r["types"])) != len(r["types"])):
+            raise ValueError(f"Invalid resource types: {r['code']}")
+        if "skip_missing" in r and type(r["skip_missing"]) is not bool:
+            raise ValueError(f"Invalid missing-value policy: {r['code']}")
+        if "environment" in r and (not isinstance(r["environment"], str) or not r["environment"]):
+            raise ValueError(f"Invalid environment: {r['code']}")
+        if check == "idle_within_days" and (type(r.get("days")) is not int or not 1 <= r["days"] <= 365):
+            raise ValueError(f"Invalid idle limit: {r['code']}")
+        if check in ("field_equals", "idle_within_days") and "types" not in r:
+            raise ValueError(f"Missing resource types: {r['code']}")
+    return rules
+
+
+DEFINITIONS = load_rules()
+RULES = [(r["code"], r["title"], r["severity"], r["section"]) for r in DEFINITIONS]
 
 
 def normalize(row):
@@ -38,34 +88,26 @@ def normalize(row):
 
 def evaluate(row):
     t = row["tags"]
-    kind = row["type"]
-    env = t.get("environment")
-    checks = [
-        bool(t.get("owner")),
-        bool(t.get("team")),
-        bool(env),
-        env in ("production", "staging", "development") if env else None,
-        bool(t.get("cost_center")),
-        bool(t.get("project")),
-        t.get("data_classification") in ("public", "internal", "restricted")
-        if env == "production"
-        else None,
-        row["encrypted"] is True if kind == "s3_bucket" else None,
-        row["encrypted"] is True if kind == "ebs_volume" else None,
-        row["public_access"] is False if kind == "s3_bucket" else None,
-        row["region"] in ("ap-south-1", "ap-southeast-1"),
-        (
-            date.fromisoformat(str(row["snapshot_date"]))
-            - date.fromisoformat(str(row["last_used"]))
-        ).days
-        <= 30
-        if kind in ("ec2_instance", "ebs_volume")
-        else None,
-    ]
-    return {
-        rule[0]: "NOT_APPLICABLE" if value is None else "PASS" if value else "FAIL"
-        for rule, value in zip(RULES, checks)
-    }
+    results = {}
+    for rule in DEFINITIONS:
+        check = rule["check"]
+        if "types" in rule and row["type"] not in rule["types"]:
+            value = None
+        elif "environment" in rule and t.get("environment") != rule["environment"]:
+            value = None
+        elif check == "tag_present":
+            value = bool(t.get(rule["field"]))
+        elif check == "tag_allowed":
+            tag = t.get(rule["field"])
+            value = None if not tag and rule.get("skip_missing") else tag in rule["allowed"]
+        elif check == "field_equals":
+            value = row[rule["field"]] is rule["expected"]
+        elif check == "field_allowed":
+            value = row[rule["field"]] in rule["allowed"]
+        else:
+            value = (date.fromisoformat(str(row["snapshot_date"])) - date.fromisoformat(str(row["last_used"]))).days <= rule["days"]
+        results[rule["code"]] = "NOT_APPLICABLE" if value is None else "PASS" if value else "FAIL"
+    return results
 
 
 def score(passed, failed):
@@ -105,14 +147,28 @@ def quality_checks(rows, day, expected):
 
 
 def run(input_dir, start=None, end=None, expected=None):
+    rules = load_rules()
+    if rules != DEFINITIONS:
+        raise ValueError("Rules changed after process startup; restart before running the pipeline")
+    ruleset_sha256 = hashlib.sha256(json.dumps(rules, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     manifest = json.loads((input_dir / "manifest.json").read_text())
     expected = expected or manifest["resources_per_day"]
     loaded = skipped = 0
     with connect_database() as conn:
         conn.execute(Path("infra/schema.sql").read_text())
+        previous_ruleset = conn.execute("SELECT sha256 FROM ruleset_history WHERE id=1").fetchone()
+        if previous_ruleset and previous_ruleset[0] == EARLY_FILE_SHA256 and ruleset_sha256 == LEGACY_RULESET_SHA256:
+            conn.execute("UPDATE ruleset_history SET sha256=%s WHERE id=1", (ruleset_sha256,))
+            previous_ruleset = (ruleset_sha256,)
+        if previous_ruleset and previous_ruleset[0] != ruleset_sha256:
+            raise ValueError("Rules changed: use a fresh database to recompute historical Gold results")
+        if not previous_ruleset and conn.execute("SELECT EXISTS(SELECT 1 FROM snapshots)").fetchone()[0] and ruleset_sha256 != LEGACY_RULESET_SHA256:
+            raise ValueError("Existing history predates YAML rules; use a fresh database for changed rules")
+        conn.execute("INSERT INTO ruleset_history(id,sha256) VALUES (1,%s) ON CONFLICT DO NOTHING", (ruleset_sha256,))
         with conn.cursor() as cur:
             cur.executemany(
-                "INSERT INTO rules(code,title,severity,section) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+                """INSERT INTO rules(code,title,severity,section) VALUES (%s,%s,%s,%s)
+                ON CONFLICT(code) DO UPDATE SET title=excluded.title,severity=excluded.severity,section=excluded.section""",
                 RULES,
             )
         conn.commit()
@@ -235,7 +291,7 @@ def run(input_dir, start=None, end=None, expected=None):
             conn.commit()
             loaded += 1
             print(
-                f"Loaded {day}: {len(rows)} Silver / {len(rows) * 12} Gold checks",
+                f"Loaded {day}: {len(rows)} Silver / {len(rows) * len(RULES)} Gold checks",
                 flush=True,
             )
     return {"loaded": loaded, "skipped": skipped}

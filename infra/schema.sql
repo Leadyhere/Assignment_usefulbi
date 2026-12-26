@@ -21,6 +21,9 @@ CREATE TABLE IF NOT EXISTS rules (
  code text PRIMARY KEY, title text NOT NULL, severity text NOT NULL CHECK(severity IN ('HIGH','MEDIUM','LOW')),
  section text NOT NULL, version integer NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS ruleset_history (
+ id integer PRIMARY KEY CHECK(id=1), sha256 text NOT NULL
+);
 CREATE TABLE IF NOT EXISTS rule_results (
  id bigserial PRIMARY KEY, resource_snapshot_id bigint NOT NULL REFERENCES resource_snapshots,
  rule_code text NOT NULL REFERENCES rules, status text NOT NULL CHECK(status IN ('PASS','FAIL','NOT_APPLICABLE')),
@@ -64,9 +67,11 @@ ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS recommendation jsonb;
 ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS finished_at timestamptz;
 ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS remediation_id bigint REFERENCES remediations;
 CREATE INDEX IF NOT EXISTS ix_rs_snapshot ON resource_snapshots(snapshot_id,team);
+CREATE INDEX IF NOT EXISTS ix_rs_owner_history ON resource_snapshots(resource_id,snapshot_id) WHERE owner IS NOT NULL;
 CREATE INDEX IF NOT EXISTS ix_results_rule_status ON rule_results(rule_code,status);
 CREATE INDEX IF NOT EXISTS ix_results_fail ON rule_results(resource_snapshot_id) WHERE status='FAIL';
 CREATE INDEX IF NOT EXISTS ix_resources_filter ON resources(account,type,region);
 CREATE INDEX IF NOT EXISTS ix_remediation_status ON remediations(status,created_at);
+CREATE INDEX IF NOT EXISTS ix_exception_expiry ON exceptions(valid_until);
 CREATE INDEX IF NOT EXISTS ix_audit_remediation ON audit_log(remediation_id);
 

@@ -8,7 +8,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import { api, setToken } from "./api";
-import { Login, Dashboard, Violations, Workflow, Quality, PolicyChat } from "./pages";
+import { Login, Dashboard, Violations, Workflow, Quality, PolicyChat, Exceptions } from "./pages";
 import "./styles.css";
 
 function App() {
@@ -56,6 +56,7 @@ function App() {
           </NavLink>
           <NavLink to="/violations">Violations</NavLink>
           <NavLink to="/remediations">Remediations</NavLink>
+          <NavLink to="/exceptions">Exceptions</NavLink>
           {user.role === "approver" && (
             <NavLink to="/approvals">Approval queue</NavLink>
           )}
@@ -86,6 +87,7 @@ function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/violations" element={<Violations />} />
             <Route path="/remediations" element={<Workflow user={user} />} />
+            <Route path="/exceptions" element={<Exceptions user={user} />} />
             <Route
               path="/approvals"
               element={

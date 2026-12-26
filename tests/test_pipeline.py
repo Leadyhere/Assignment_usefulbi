@@ -1,7 +1,9 @@
 from copy import deepcopy
 from datetime import date
 import pytest
-from pipelines.run_pipeline import evaluate, normalize, quality_checks, score, RULES
+from pipelines.run_pipeline import evaluate, normalize, quality_checks, score, RULES, load_rules
+import pipelines.run_pipeline as pipeline
+import yaml
 
 
 def example():
@@ -103,3 +105,29 @@ def test_quality_duplicate_and_invalid_types():
     assert not quality_checks([r, r], date(2026, 11, 30), 2)["unique_identity"]
     r["public_access"] = "false"
     assert not quality_checks([r], date(2026, 11, 30), 1)["schema_and_dates"]
+
+
+def test_yaml_rules_drive_evaluation_without_executable_expressions(tmp_path, monkeypatch):
+    definitions = load_rules()
+    edited = deepcopy(definitions)
+    edited[-1]["days"] = 15
+    path = tmp_path / "rules.yaml"
+    path.write_text(yaml.safe_dump({"version": 1, "rules": edited}))
+    monkeypatch.setattr(pipeline, "DEFINITIONS", load_rules(path))
+    row = example()
+    row["type"] = "ec2_instance"
+    assert pipeline.evaluate(row)["IDLE_LIMIT"] == "FAIL"
+    edited[-1]["check"] = "python_eval"
+    path.write_text(yaml.safe_dump({"version": 1, "rules": edited}))
+    with pytest.raises(ValueError, match="Unsupported"):
+        load_rules(path)
+    edited[-1]["check"] = "idle_within_days"
+    edited[-1]["days"] = -1
+    path.write_text(yaml.safe_dump({"version": 1, "rules": edited}))
+    with pytest.raises(ValueError, match="idle limit"):
+        load_rules(path)
+    edited[-1]["days"] = 30
+    edited[-1]["check"] = ["not", "an", "operator"]
+    path.write_text(yaml.safe_dump({"version": 1, "rules": edited}))
+    with pytest.raises(ValueError, match="Unsupported"):
+        load_rules(path)

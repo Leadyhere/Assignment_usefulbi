@@ -1,0 +1,14 @@
+version: 1
+rules:
+  - {code: OWNER_REQUIRED, title: Resource owner, severity: HIGH, section: TAG-01, check: tag_present, field: owner}
+  - {code: TEAM_REQUIRED, title: Team tag, severity: MEDIUM, section: TAG-02, check: tag_present, field: team}
+  - {code: ENV_REQUIRED, title: Environment tag, severity: MEDIUM, section: TAG-03, check: tag_present, field: environment}
+  - {code: ENV_ALLOWED, title: Approved environment, severity: MEDIUM, section: TAG-04, check: tag_allowed, field: environment, allowed: [production, staging, development], skip_missing: true}
+  - {code: COST_CENTER_REQUIRED, title: Cost centre, severity: MEDIUM, section: TAG-05, check: tag_present, field: cost_center}
+  - {code: PROJECT_REQUIRED, title: Project tag, severity: LOW, section: TAG-06, check: tag_present, field: project}
+  - {code: PROD_CLASSIFICATION, title: Production classification, severity: HIGH, section: TAG-07, check: tag_allowed, field: data_classification, allowed: [public, internal, restricted], environment: production}
+  - {code: BUCKET_ENCRYPTION, title: Bucket encryption, severity: HIGH, section: GOV-01, check: field_equals, field: encrypted, expected: true, types: [s3_bucket]}
+  - {code: VOLUME_ENCRYPTION, title: Volume encryption, severity: HIGH, section: GOV-02, check: field_equals, field: encrypted, expected: true, types: [ebs_volume]}
+  - {code: BUCKET_PRIVATE, title: Private bucket, severity: HIGH, section: GOV-03, check: field_equals, field: public_access, expected: false, types: [s3_bucket]}
+  - {code: REGION_ALLOWED, title: Approved region, severity: HIGH, section: GOV-04, check: field_allowed, field: region, allowed: [ap-south-1, ap-southeast-1]}
+  - {code: IDLE_LIMIT, title: Idle resource limit, severity: MEDIUM, section: GOV-05, check: idle_within_days, days: 30, types: [ec2_instance, ebs_volume]}
