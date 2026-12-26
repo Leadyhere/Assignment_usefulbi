@@ -12,9 +12,11 @@ from backend.database import connect_database
 from pipelines.generate_synthetic import validate_snapshot, TYPES, REGIONS, TAG_NAMES
 
 RULE_FILE = Path(__file__).with_name("rules.yaml")
-# The first YAML edition describes exactly the old hardcoded checks. This fingerprint
-# permits safe registration of databases created before rule-as-code was introduced.
-LEGACY_RULESET_SHA256 = "dc8ccb608932221fc7b31bffd75b56dd70a1ed3c6fbf79b9e21a6fa51e6a2b4a"
+# The first YAML edition matches the former hardcoded checks. Fingerprint the
+# parsed definitions, so Windows line endings and harmless formatting do not
+# change the identity of the rule set.
+LEGACY_RULESET_SHA256 = "40464b7aafb73c768df65cd6f57a9a3823e8d830bc6aada1b9feebd6c8cb954a"
+EARLY_FILE_SHA256 = "dc8ccb608932221fc7b31bffd75b56dd70a1ed3c6fbf79b9e21a6fa51e6a2b4a"
 EXPECTED_CODES = (
     "OWNER_REQUIRED", "TEAM_REQUIRED", "ENV_REQUIRED", "ENV_ALLOWED",
     "COST_CENTER_REQUIRED", "PROJECT_REQUIRED", "PROD_CLASSIFICATION",
@@ -148,13 +150,16 @@ def run(input_dir, start=None, end=None, expected=None):
     rules = load_rules()
     if rules != DEFINITIONS:
         raise ValueError("Rules changed after process startup; restart before running the pipeline")
-    ruleset_sha256 = hashlib.sha256(RULE_FILE.read_bytes()).hexdigest()
+    ruleset_sha256 = hashlib.sha256(json.dumps(rules, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     manifest = json.loads((input_dir / "manifest.json").read_text())
     expected = expected or manifest["resources_per_day"]
     loaded = skipped = 0
     with connect_database() as conn:
         conn.execute(Path("infra/schema.sql").read_text())
         previous_ruleset = conn.execute("SELECT sha256 FROM ruleset_history WHERE id=1").fetchone()
+        if previous_ruleset and previous_ruleset[0] == EARLY_FILE_SHA256 and ruleset_sha256 == LEGACY_RULESET_SHA256:
+            conn.execute("UPDATE ruleset_history SET sha256=%s WHERE id=1", (ruleset_sha256,))
+            previous_ruleset = (ruleset_sha256,)
         if previous_ruleset and previous_ruleset[0] != ruleset_sha256:
             raise ValueError("Rules changed: use a fresh database to recompute historical Gold results")
         if not previous_ruleset and conn.execute("SELECT EXISTS(SELECT 1 FROM snapshots)").fetchone()[0] and ruleset_sha256 != LEGACY_RULESET_SHA256:

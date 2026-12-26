@@ -89,7 +89,7 @@ npm run build
 npx playwright test
 ```
 
-DB tests need initialized/populated tables. Browser tests need seeded users and Chromium, and leave a labelled simulated approval. [CI](.github/workflows/ci.yml) runs on push/PR: installs, lints, loads data twice, tests coverage and browser, builds UI and three images, and checks the full Compose stack via authenticated HTTP. The previous main run passed; the final documentation/validation revision is being published for its own CI. See [verification](docs/verification.md) for commit-specific evidence.
+DB tests need initialized/populated tables. Browser tests need seeded users and Chromium, and leave a labelled simulated approval. [CI](.github/workflows/ci.yml) runs on push/PR: installs, lints, loads data twice, tests coverage and browser, builds UI and three images, and checks the full Compose stack via authenticated HTTP. See [verification](docs/verification.md) for commit-specific evidence.
 
 RAG evaluation recorded 18/18 correct/source-valid responses, 15/15 supported retrieval hit@3 and 3/3 unsupported abstentions. Ten local agent samples had valid citations; these bounded samples do not guarantee future model accuracy. Results: [RAG](docs/rag_evaluation.json), [agent](docs/agent_sample.json).
 
