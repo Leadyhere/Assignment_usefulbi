@@ -50,6 +50,12 @@ test("engineer investigation, independent approval, responsive real-data screens
   await expect(
     page.getByRole("heading", { name: "Violation explorer", exact: true }),
   ).toBeVisible();
+  await page.getByLabel("Rules", { exact: true }).selectOption("OWNER_REQUIRED");
+  await expect(page.locator("tbody tr").first()).toContainText("Owner");
+  await page.locator("tbody tr").first().getByRole("button", { name: "Review" }).click();
+  await page.getByRole("button", { name: "Investigate with local agent" }).click();
+  await expect(page.getByRole("alert")).toContainText("verified owner tag value");
+  await page.getByRole("button", { name: "Close review" }).click();
   const filteredResponse = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return (
@@ -88,6 +94,12 @@ test("engineer investigation, independent approval, responsive real-data screens
     .first()
     .getByRole("button", { name: "Review", exact: true })
     .click();
+  await page.getByLabel("Request type").selectOption("EXCEPTION");
+  await page.getByRole("button", { name: "Investigate with local agent" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "A temporary exception needs a responsible owner, compensating controls, and a reason.",
+  );
+  await page.getByLabel("Request type").selectOption("FIX");
   await page
     .getByLabel("Reason / review notes")
     .fill("Browser smoke test: synthetic encryption simulation.");

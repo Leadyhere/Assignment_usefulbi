@@ -169,28 +169,11 @@ form {
   border-radius: 10px 10px 14px 4px;
   font-size: 24px;
 }
-.workspace {
-  font-size: 11px;
-  color: #b7cfc0;
-  border: 1px solid #31554a;
-  padding: 12px 8px;
-  border-radius: 7px;
-  margin: 36px 0 24px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #c7e694;
-  display: inline-block;
-}
 .sidebar nav {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  margin-top: 36px;
 }
 .sidebar nav a {
   padding: 12px 15px;
@@ -209,14 +192,6 @@ form {
 .sidebar-bottom {
   margin-top: auto;
   padding-top: 35px;
-}
-.sidebar-bottom p {
-  font-size: 12px;
-  color: #d6e3d9;
-}
-.sidebar-bottom p small {
-  line-height: 1.7;
-  color: #91afa0;
 }
 .account {
   border-top: 1px solid #30564a;
@@ -355,6 +330,12 @@ form {
   border-radius: 12px;
   margin-bottom: 23px;
   overflow: hidden;
+}
+.policy-chat-panel {
+  padding: 24px 26px;
+}
+.policy-chat-result {
+  margin-top: 24px;
 }
 .panel-heading {
   display: flex;
@@ -672,11 +653,6 @@ blockquote p {
   justify-content: end;
   margin-top: 18px;
 }
-footer {
-  font-size: 10px;
-  color: #9aa398;
-  padding: 0 40px 25px;
-}
 .login-shell {
   min-height: 100vh;
   display: grid;
@@ -784,6 +760,9 @@ footer {
   }
 }
 @media (max-width: 700px) {
+  .policy-chat-panel {
+    padding: 20px 16px;
+  }
   .shell {
     display: block;
   }
@@ -801,8 +780,6 @@ footer {
     width: 28px;
     font-size: 20px;
   }
-  .workspace,
-  .sidebar-bottom p,
   .account {
     display: none;
   }
@@ -925,8 +902,5 @@ footer {
   }
   .login-panel h2 {
     font-size: 27px;
-  }
-  footer {
-    padding: 0 16px 20px;
   }
 }
