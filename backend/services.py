@@ -202,6 +202,11 @@ def proposed_steps(v, body):
 
 def make_draft(ident, body, user, run_id=None):
     v = violation(ident)
+    if body.kind == "FIX" and v["rule_code"] in {
+        "OWNER_REQUIRED", "TEAM_REQUIRED", "ENV_REQUIRED", "ENV_ALLOWED",
+        "COST_CENTER_REQUIRED", "PROJECT_REQUIRED", "PROD_CLASSIFICATION",
+    } and not (body.value or "").strip():
+        raise HTTPException(422, "A human-confirmed replacement tag value is required")
     if body.kind == "EXCEPTION":
         if v["rule_code"] == "OWNER_REQUIRED" or not v["owner"]:
             raise HTTPException(
@@ -231,7 +236,10 @@ def make_draft(ident, body, user, run_id=None):
         )
         conn.execute(
             "INSERT INTO audit_log(remediation_id,actor_id,action,reason) VALUES (%s,%s,%s,%s)",
-            (row["id"], user.id, "PENDING", "Manual policy-based proposal submitted"),
+            (
+                row["id"], user.id, "PENDING",
+                "Local agent proposal submitted" if run_id else "Manual policy-based proposal submitted",
+            ),
         )
     return row
 

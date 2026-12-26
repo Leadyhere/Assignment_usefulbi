@@ -1,5 +1,24 @@
 # Verification record
 
+## Local final-review revision — 26 December 2026 (pre-publication checks)
+
+The user confirmed that a fresh clone of the latest published project ran on their actual 8 GB laptop in **under 30 minutes**, excluding model download. The exact stopwatch time was not supplied or captured; this is user-reported AC-07 evidence. The local review did not change either folder's private passwords. Pre-review main was `1de30e5cab6db91bd7c7bf5d26977b50aa751d6b`, whose hosted run `51926750753` passed lint, 58 Python tests, browser integration, three image builds and Compose HTTP smoke. The user then authorized publication and final CI for this revision. Historical red runs refer to older commits; verify the exact final commit separately.
+
+| Current check | Observed result / scope |
+|---|---|
+| Python suite against populated fresh-clone DB | 59 passed; backend line coverage 82.42%; one upstream Starlette/httpx deprecation warning |
+| Ruff / dependency consistency | Passed / no broken requirements |
+| React production build | Passed: Vite 7.3.8, 42 transformed modules |
+| Backend fix | Manual tag correction with empty value now rejects before a pending record; configuration fixes still accept blank value |
+| Agent audit | Local agent-created pending proposal now says agent submission, not manual; regression assertion added |
+| Public Git history | Read-only scan of 25 commits and 141 distinct blobs for common credential/private-key patterns and sensitive filenames found zero flagged; bounded scan, not an exhaustive proof |
+| RAG/agent samples | Prior 18-question RAG result and ten citation-valid agent samples retained; not rerun for this service/doc change |
+| Word runbook | Supplied template filled; 18 Heading 1 sections, seven tables, two diagrams and no guidance placeholders detected |
+| Word visual layout | Rendering blocked: LibreOffice `soffice.exe` and Word COM unavailable in this tool session; open locally for final page review |
+| Local Docker | Engine named pipe unavailable to this tool session; user ran fresh setup and earlier published CI Compose smoke was green |
+
+The college field in the runbook explicitly awaits candidate confirmation because candidate context and the assignment pack disagree. Slides, screenshots and student teach-back remain pending. This section records local pre-publication evidence; exact-head hosted result must be reported after it finishes.
+
 23 December 2026. Results below are actual local observations, not claims of student understanding or full-assignment completion.
 
 | Check | Observed result |
@@ -83,7 +102,7 @@ Compared the application with the confidential assignment and student guidelines
 
 | Requirement | Current evidence | Limit |
 |---|---|---|
-| FR-M01-04, data/dashboard | 3,000 synthetic resources x 30 dated snapshots; 90,000 Silver observations, 1,080,000 Gold checks, 270 quality results; 24 positive/negative policy cases; Gold-backed dashboard/trend | Simulated dates, not real collection |
+| FR-M01–04, data/dashboard | 3,000 synthetic resources x 30 dated snapshots; 90,000 Silver observations, 1,080,000 Gold checks, 270 quality results; 24 positive/negative policy cases; Gold-backed dashboard/trend | Simulated dates, not real collection |
 | FR-M05 / AC-12 | Local Ollama/pgvector, 18 evaluation questions; 18/18 expected/source-valid answers; retrieval hit@3 15/15 supported; unsupported 3/3 abstained; three assignment example topics included | Small fixed evaluation set; student policy authorship review pending |
 | FR-M06 / AC-03,13 | Ten actual local agent runs: 10/10 valid source citations and pending simulated drafts; persisted trace includes tool name, bounded input/output and recommendation | Model run variability; Groq cross-check has no live-key test |
 | FR-M07 / AC-04,11 | Role checks, independent approver and audit tested in API and real browser; exception approval remains human-controlled | Does not change cloud resources |
@@ -93,5 +112,5 @@ Compared the application with the confidential assignment and student guidelines
 
 Trace fix: agent tool inputs are stored with outputs, and proposed fix/exception steps are now visible to the officer. The production-tags example revealed a source gap: the existing six checks were correct but the RAG answer cited only classification. TAG-08 is an explicit summary of those six mandatory production tags, not a thirteenth executable rule. Reindexing produced 18 chunks, and the exact example now cites TAG-08.
 
-Remaining acceptance/documentation: AC-06 is not applicable to the local-only build (no IAM policy used); document that clearly in the runbook. AC-07 must be measured on an 8 GB clean clone. AC-08 requires a green workflow on the eventual final commit. AC-14 needs final history scanning. The deliverable screenshots, Word runbook, 8-12 slide deck, 15-minute demonstration and student review/teach-back remain phase 10. Do not treat generated historical Gold or an exception approval as a real improvement; the UI labels projected outcomes as simulated.
+Remaining acceptance/documentation: AC-06 is not applicable to the local-only build (no IAM policy used); document that clearly in the runbook. AC-07 must be measured on an 8 GB clean clone. AC-08 requires a green workflow on the eventual final commit. AC-14 needs final history scanning. The deliverable screenshots, Word runbook, 8–12 slide deck, 15-minute demonstration and student review/teach-back remain phase 10. Do not treat generated historical Gold or an exception approval as a real improvement; the UI labels projected outcomes as simulated.
 

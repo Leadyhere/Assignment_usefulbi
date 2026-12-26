@@ -124,7 +124,7 @@ def test_fix_independent_approval_and_history(accounts):
 
 def test_self_approval_rejected_and_reject_reason(accounts):
     c, t, _ = accounts
-    v = c.get("/violations?page_size=1", headers=t[0]).json()["items"][0]
+    v = c.get("/violations?rule=BUCKET_PRIVATE&page_size=1", headers=t[0]).json()["items"][0]
     r = c.post(
         f"/remediations/{v['id']}/draft", headers=t[1], json={"kind": "FIX"}
     ).json()
@@ -232,6 +232,23 @@ def test_invalid_simulation_rolls_back_and_expired_token(accounts):
     assert c.get("/remediations/999999999", headers=t[0]).status_code == 404
 
 
+def test_tag_fix_requires_confirmed_value_before_draft(accounts):
+    c, tokens, ids = accounts
+    v = c.get(
+        "/violations?rule=OWNER_REQUIRED&page_size=1", headers=tokens[0]
+    ).json()["items"][0]
+    response = c.post(
+        f"/remediations/{v['id']}/draft",
+        headers=tokens[0],
+        json={"kind": "FIX", "value": "  "},
+    )
+    assert response.status_code == 422
+    assert "human-confirmed replacement tag value" in response.json()["error"]["message"]
+    assert query(
+        "SELECT count(*) AS n FROM remediations WHERE requested_by=%s", (ids[0],), one=True
+    )["n"] == 0
+
+
 def test_concurrent_decisions_have_one_winner(accounts):
     from concurrent.futures import ThreadPoolExecutor
 
@@ -324,6 +341,7 @@ def test_agent_trace_requires_independent_approval(accounts, monkeypatch):
         proposal["status"] == "PENDING"
         and proposal["proposal"]["agent_run_id"] == run["id"]
     )
+    assert proposal["audit"][0]["reason"] == "Local agent proposal submitted"
     assert any("encrypted=true" in step for step in proposal["proposal"]["steps"])
     assert (
         c.post(

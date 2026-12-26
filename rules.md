@@ -1,5 +1,7 @@
 # PolicyGuard - Development rules
 
+Current implementation note (26 December 2026): the old compact 16-file map below was an early design target, not a constraint on the completed source tree. Use the actual paths in `architecture.md`. After local review, the user authorized publication/final CI. These development principles do not replace the twelve executable policy rules in `pipelines/run_pipeline.py`.
+
 Status: initial development rules recorded. This document is not the cloud-policy rule catalog.
 
 ## What to do
