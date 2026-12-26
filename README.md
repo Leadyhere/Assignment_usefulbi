@@ -21,7 +21,12 @@ The seeded Python generator writes daily Bronze JSON. The pipeline validates eac
 - Data quality: nine persisted input checks per day, separately from policy failures.
 - Policy chat: document filter, section citation and explicit unsupported response.
 - Remediations: manual/agent drafts, policy citations, optional tool trace, independent decision reason and audit. Tag fixes require a human-confirmed replacement value. Temporary exceptions require an owner, controls, reason and bounded duration.
+- Owner suggestions: missing-owner violations can suggest an owner from a demo ID and corroborating historical tags; a person must confirm before proposing a fix.
+- Exception expiry: the Exceptions page shows approved allowances as active, upcoming, expiring or expired; it refreshes on demand and does not send alerts.
+- Rule as code: twelve deterministic checks are defined in validated `pipelines/rules.yaml`; a rule set fingerprint prevents silent changes to existing Gold history.
 - Authentication: `engineer` and `approver` demo roles; Argon2 hashes; one-hour JWT in browser memory; backend role enforcement and no self-approval.
+
+The [feature guide](docs/feature_guide.md) records every feature in simple words, where to try it, where its code lives and a six-step learning path.
 
 ## Dataset
 
@@ -90,7 +95,7 @@ RAG evaluation recorded 18/18 correct/source-valid responses, 15/15 supported re
 
 ## Deployment and security
 
-Local Compose is the supported assignment deployment. Its health check checks PostgreSQL and pgvector. The SQL initializer is additive version 1, not a migration framework. No AWS deployment or IAM test was performed, so no AWS permission claim is made. The generated history remains immutable when a fix is simulated; exceptions are separate from compliance. The agent has six selections and 170 seconds, no approval tool, scoped reads and persisted trace. Login rate limiting is process-local and the audit is transactional application data, not an external tamper-proof log.
+Local Compose is the supported assignment deployment. Its health check checks PostgreSQL and pgvector. The SQL initializer is additive version 1, not a migration framework. The YAML rule set is fingerprinted; an edited rule set needs a new isolated database and full reload, preserving previous historical results. No AWS deployment or IAM test was performed, so no AWS permission claim is made. The generated history remains immutable when a fix is simulated; exceptions are separate from compliance. The agent has six selections and 170 seconds, no approval tool, scoped reads and persisted trace. Login rate limiting is process-local and the audit is transactional application data, not an external tamper-proof log.
 
 ## Screenshots, demonstration and acknowledgment
 
@@ -100,4 +105,4 @@ ChatGPT/Codex substantially assisted with requirements, architecture, policy dra
 
 ## Limitations and future work
 
-Fixed synthetic population, no real cloud telemetry/actions, local-only accounts, no registration/password reset, limited model evaluation, and no hosted dual-review validation. Region and idle proposals are plan-only, without claimed score improvement. Future work could add migrations, exception expiry alerts and a separately authorized read-only cloud adapter. Presentation, screenshots, student review and final revision CI remain outstanding.
+Fixed synthetic population, no real cloud telemetry/actions, local-only accounts, no registration/password reset, limited model evaluation, and no hosted dual-review validation. Region and idle proposals are plan-only, without claimed score improvement. The expiry page refreshes on request; scheduled notifications remain future work. Future work could add migrations and a separately authorized read-only cloud adapter. Presentation, screenshots and student review remain outstanding.

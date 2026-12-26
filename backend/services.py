@@ -3,6 +3,7 @@
 from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 
 from fastapi import HTTPException
 from psycopg.rows import dict_row
@@ -121,6 +122,53 @@ def violation(ident, conn=None):
     if row is None:
         raise HTTPException(404, "Violation not found")
     return row
+
+
+def owner_suggestion(ident):
+    v = violation(ident)
+    if v["rule_code"] != "OWNER_REQUIRED" or v["owner"]:
+        return {"suggested_owner": None, "basis": "This is not a missing-owner violation.", "historical_matches": 0}
+    match = re.fullmatch(r"demo-(s3_bucket|ebs_volume|ec2_instance)-(\d{5})", v["resource_id"])
+    if not match or match.group(1) != v["type"] or not 1 <= int(match.group(2)) <= 3000:
+        return {"suggested_owner": None, "basis": "No supported demo naming convention.", "historical_matches": 0}
+    candidate = f"demo-owner-{(int(match.group(2)) - 1) % 60 + 1:03d}"
+    history = query(
+        """SELECT rs.owner, count(*)::integer AS matches FROM resource_snapshots rs
+        JOIN snapshots s ON s.id=rs.snapshot_id WHERE rs.resource_id=%s
+        AND s.snapshot_date<=%s AND rs.owner IS NOT NULL
+        GROUP BY rs.owner ORDER BY matches DESC""",
+        (v["resource_id"], v["snapshot_date"]),
+    )
+    if history and (len(history) != 1 or history[0]["owner"] != candidate):
+        return {"suggested_owner": None, "basis": "Prior owner tags conflict with the naming convention; investigate manually.", "historical_matches": 0}
+    matches = history[0]["matches"] if history else 0
+    basis = f"Demo resource number suggests {candidate}; {matches} earlier matching snapshot(s). Confirm with a person before using it."
+    return {"suggested_owner": candidate, "basis": basis, "historical_matches": matches}
+
+
+def exception_expiry(within_days, state, page, page_size):
+    source = """WITH tracked AS (
+      SELECT e.id,e.remediation_id,r.resource_id,rr.rule_code,
+      m.proposal->>'owner' AS owner,e.valid_from,e.valid_until,
+      CASE WHEN now()<e.valid_from THEN 'NOT_STARTED'
+           WHEN now()>=e.valid_until THEN 'EXPIRED'
+           WHEN e.valid_until<=now()+(%s * interval '1 day') THEN 'EXPIRING_SOON'
+           ELSE 'ACTIVE' END AS state
+      FROM exceptions e JOIN remediations m ON m.id=e.remediation_id
+      JOIN rule_results rr ON rr.id=m.violation_id
+      JOIN resource_snapshots rs ON rs.id=rr.resource_snapshot_id
+      JOIN resources r ON r.resource_id=rs.resource_id
+      WHERE m.status='GRANTED'
+    )"""
+    counts = {key: 0 for key in ("NOT_STARTED", "ACTIVE", "EXPIRING_SOON", "EXPIRED")}
+    for row in query(source + " SELECT state,count(*)::integer AS n FROM tracked GROUP BY state", (within_days,)):
+        counts[row["state"]] = row["n"]
+    where = "WHERE state=%s" if state else ""
+    params = [within_days, *([state] if state else [])]
+    total = query(source + f" SELECT count(*)::integer AS n FROM tracked {where}", params, True)["n"]
+    items = query(source + f" SELECT * FROM tracked {where} ORDER BY valid_until,id LIMIT %s OFFSET %s",
+                  [*params, page_size, (page-1)*page_size])
+    return {"items": items, "total": total, "page": page, "page_size": page_size, "counts": counts}
 
 
 def record_row(v):

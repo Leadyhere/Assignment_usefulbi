@@ -97,9 +97,9 @@ function Pill({ value }) {
     <span
       className={
         "pill " +
-        (value === "HIGH" || value === "FAIL" || value === "REJECTED"
+        (value === "HIGH" || value === "FAIL" || value === "REJECTED" || value === "EXPIRED"
           ? "danger"
-          : value === "MEDIUM" || value === "PENDING"
+          : value === "MEDIUM" || value === "PENDING" || value === "EXPIRING_SOON" || value === "NOT_STARTED"
             ? "warning"
             : "success")
       }
@@ -542,6 +542,24 @@ const confirmedTagFields = {
   PROD_CLASSIFICATION: "data classification",
 };
 
+function OwnerHint({ violationId, onUse }) {
+  const state = useData(`/violations/${violationId}/owner-suggestion`);
+  return (
+    <Feedback state={state}>
+      {state.data && (
+        <div className="notice">
+          <strong>Owner suggestion:</strong> {state.data.basis}
+          {state.data.suggested_owner && (
+            <button type="button" onClick={() => onUse(state.data.suggested_owner)}>
+              Copy suggested owner to form
+            </button>
+          )}
+        </div>
+      )}
+    </Feedback>
+  );
+}
+
 function DraftPanel({ resource: r, close }) {
   const tagField = confirmedTagFields[r.rule_code];
   const [kind, setKind] = useState("FIX"),
@@ -553,6 +571,8 @@ function DraftPanel({ resource: r, close }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [saved, setSaved] = useState(null);
+  const [suggestionUsed, setSuggestionUsed] = useState(false),
+    [ownerConfirmed, setOwnerConfirmed] = useState(false);
   async function submit(e, agentMode = false) {
     e.preventDefault();
     if (kind === "EXCEPTION" && (!owner.trim() || !controls.trim() || !note.trim())) {
@@ -561,6 +581,10 @@ function DraftPanel({ resource: r, close }) {
     }
     if (kind === "FIX" && tagField && !value.trim()) {
       setError(`Enter the verified ${tagField} tag value before requesting a simulated fix.`);
+      return;
+    }
+    if (kind === "FIX" && suggestionUsed && !ownerConfirmed) {
+      setError("Confirm that you verified the suggested owner before submitting.");
       return;
     }
     const form = agentMode ? e.currentTarget.form : e.currentTarget;
@@ -649,16 +673,29 @@ function DraftPanel({ resource: r, close }) {
               </select>
             </label>
             {kind === "FIX" ? (
+              <>
+              {r.rule_code === "OWNER_REQUIRED" && (
+                <OwnerHint violationId={r.id} onUse={(name) => {
+                  setValue(name);
+                  setSuggestionUsed(true);
+                  setOwnerConfirmed(false);
+                }} />
+              )}
               <label>
                 {tagField ? `Confirmed ${tagField} tag value` : "Confirmed tag value (for tag corrections)"}
                 <input
                   value={value}
-                  onChange={(e) => setValue(e.target.value)}
+                  onChange={(e) => { setValue(e.target.value); setSuggestionUsed(false); setOwnerConfirmed(false); }}
                   placeholder={tagField ? `Enter the verified ${tagField}` : "Leave empty for configuration fixes"}
                   required={Boolean(tagField)}
                   maxLength={120}
                 />
               </label>
+              {suggestionUsed && <label>
+                <input type="checkbox" checked={ownerConfirmed} onChange={(e) => setOwnerConfirmed(e.target.checked)} />
+                I verified this owner's identity before proposing a fix
+              </label>}
+              </>
             ) : (
               <>
                 <label>
@@ -714,6 +751,49 @@ function DraftPanel({ resource: r, close }) {
         )}
       </section>
     </div>
+  );
+}
+
+export function Exceptions({ user }) {
+  const [withinDays, setWithinDays] = useState("7"),
+    [status, setStatus] = useState(""),
+    [page, setPage] = useState(1),
+    [revision, setRevision] = useState(0),
+    [selected, setSelected] = useState(null);
+  const state = useData("/exceptions/expiry?" + qs({ within_days: withinDays, state: status, page }), revision);
+  return (
+    <>
+      <Heading title="Exception expiry" description="Approved temporary exceptions remain in the audit history. This view checks their dates when you open or refresh it; it does not send notifications." />
+      <div className="filters">
+        <Select label="Expiring within" value={withinDays} onChange={(v) => { setWithinDays(v || "7"); setPage(1); }}
+          emptyLabel="7 days" values={[{value:"3",label:"3 days"},{value:"7",label:"7 days"},{value:"14",label:"14 days"},{value:"30",label:"30 days"}]} />
+        <Select label="State" value={status} onChange={(v) => { setStatus(v); setPage(1); }}
+          values={["NOT_STARTED", "ACTIVE", "EXPIRING_SOON", "EXPIRED"]} />
+        <button onClick={() => setRevision(revision + 1)}>Refresh</button>
+      </div>
+      <Feedback state={state}>
+        {state.data && <section className="panel table-panel">
+          <p className="notice">
+            Not started: {state.data.counts.NOT_STARTED} · Active: {state.data.counts.ACTIVE} ·
+            Expiring within {withinDays} days: {state.data.counts.EXPIRING_SOON} ·
+            Expired: {state.data.counts.EXPIRED}
+          </p>
+          <div className="table-scroll"><table>
+            <thead><tr><th>Resource</th><th>Rule</th><th>Responsible owner</th><th>Starts</th><th>Ends</th><th>State</th><th /></tr></thead>
+            <tbody>{state.data.items.map((r) => <tr key={r.id}>
+              <td className="mono">{r.resource_id}</td><td>{label(r.rule_code)}</td>
+              <td>{r.owner}</td><td>{new Date(r.valid_from).toLocaleString()}</td>
+              <td>{new Date(r.valid_until).toLocaleString()}</td><td><Pill value={r.state} /></td>
+              <td><button onClick={() => setSelected(r.remediation_id)}>Open proposal</button></td>
+            </tr>)}</tbody>
+          </table></div>
+          {!state.data.total && <div className="state">No approved exceptions match this view.</div>}
+          <Pager data={state.data} page={page} setPage={setPage} />
+        </section>}
+      </Feedback>
+      {selected && <ReviewPanel id={selected} user={user} close={() => setSelected(null)}
+        changed={() => setRevision(revision + 1)} />}
+    </>
   );
 }
 

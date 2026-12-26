@@ -72,9 +72,13 @@ def test_auth_and_views(accounts):
         "/violations?page_size=5",
         "/quality",
         "/remediations",
+        "/exceptions/expiry",
     ]:
         assert c.get(path, headers=t[0]).status_code == 200, path
     assert c.get("/violations?page_size=101", headers=t[0]).status_code == 422
+    assert c.get("/exceptions/expiry").status_code == 401
+    assert c.get("/exceptions/expiry?within_days=31", headers=t[0]).status_code == 422
+    assert c.get("/exceptions/expiry?state=INVALID", headers=t[0]).status_code == 422
     assert (
         c.get(
             "/posture?from_date=2026-12-01&to_date=2026-11-01", headers=t[0]
@@ -91,6 +95,13 @@ def test_auth_and_views(accounts):
     assert c.get("/posture?snapshot_date=not-a-date", headers=t[0]).status_code == 422
     empty_day = c.get("/posture?snapshot_date=2026-12-23", headers=t[0]).json()
     assert empty_day["latest"] is None and len(empty_day["trend"]) == 30
+    missing = c.get("/violations?rule=OWNER_REQUIRED&page_size=1", headers=t[0]).json()["items"][0]
+    hint = c.get(f"/violations/{missing['id']}/owner-suggestion", headers=t[0])
+    assert hint.status_code == 200
+    assert hint.json()["suggested_owner"].startswith("demo-owner-")
+    assert hint.json()["requires_confirmation"] is True
+    assert c.get(f"/violations/{missing['id']}/owner-suggestion").status_code == 401
+    assert c.get("/violations/999999999999/owner-suggestion", headers=t[0]).status_code == 404
 
 
 def test_fix_independent_approval_and_history(accounts):
@@ -178,6 +189,25 @@ def test_exception_and_validation(accounts):
         c.get(f"/remediations/{ident}", headers=t[0]).json()["exception"]["active"]
         is True
     )
+    tracked = c.get("/exceptions/expiry?within_days=7&state=EXPIRING_SOON", headers=t[0])
+    assert tracked.status_code == 200
+    assert any(item["remediation_id"] == ident for item in tracked.json()["items"])
+    assert tracked.json()["counts"]["EXPIRING_SOON"] >= 1
+    assert c.get("/exceptions/expiry?within_days=0", headers=t[0]).status_code == 422
+    with connect_database() as conn:
+        conn.execute(
+            "UPDATE exceptions SET valid_from=%s,valid_until=%s WHERE remediation_id=%s",
+            (now - timedelta(days=3), now - timedelta(days=1), ident),
+        )
+    expired = c.get("/exceptions/expiry?state=EXPIRED", headers=t[1]).json()
+    assert any(item["remediation_id"] == ident for item in expired["items"])
+    with connect_database() as conn:
+        conn.execute(
+            "UPDATE exceptions SET valid_from=%s,valid_until=%s WHERE remediation_id=%s",
+            (now + timedelta(days=1), now + timedelta(days=2), ident),
+        )
+    upcoming = c.get("/exceptions/expiry?state=NOT_STARTED", headers=t[0]).json()
+    assert any(item["remediation_id"] == ident for item in upcoming["items"])
     body["valid_until"] = (now + timedelta(days=31)).isoformat()
     assert (
         c.post(f"/remediations/{v['id']}/draft", headers=t[0], json=body).status_code

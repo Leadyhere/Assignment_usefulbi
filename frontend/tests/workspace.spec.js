@@ -53,6 +53,15 @@ test("engineer investigation, independent approval, responsive real-data screens
   await page.getByLabel("Rules", { exact: true }).selectOption("OWNER_REQUIRED");
   await expect(page.locator("tbody tr").first()).toContainText("OWNER_REQUIRED");
   await page.locator("tbody tr").first().getByRole("button", { name: "Review" }).click();
+  await expect(page.getByText("Owner suggestion:")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy suggested owner to form" })).toBeVisible();
+  await page.getByRole("button", { name: "Copy suggested owner to form" }).click();
+  await expect(page.getByLabel("Confirmed owner tag value")).toHaveValue(/^demo-owner-/);
+  await page.getByRole("button", { name: "Submit for human review" }).click();
+  await expect(page.getByRole("alert")).toContainText("Confirm that you verified");
+  await page.getByLabel("I verified this owner's identity before proposing a fix").check();
+  await expect(page.getByRole("alert")).toContainText("Confirm that you verified");
+  await page.getByLabel("Confirmed owner tag value").fill("");
   await page.getByRole("button", { name: "Investigate with local agent" }).click();
   await expect(page.getByRole("alert")).toContainText("verified owner tag value");
   await page.getByRole("button", { name: "Close review" }).click();
@@ -108,6 +117,17 @@ test("engineer investigation, independent approval, responsive real-data screens
   await expect(saved).toBeVisible();
   const id = (await saved.textContent()).match(/#(\d+)/)[1];
   await page.getByRole("button", { name: "Close review" }).click();
+  await page.locator("tbody tr").first().getByRole("button", { name: "Review", exact: true }).click();
+  await page.getByLabel("Request type").selectOption("EXCEPTION");
+  await page.getByLabel("Responsible owner").fill("demo-owner-001");
+  await page.getByLabel("Compensating controls").fill("Review daily until corrected");
+  await page.getByLabel("Duration in days").fill("3");
+  await page.getByLabel("Reason / review notes").fill("Short browser test exception");
+  await page.getByRole("button", { name: "Submit for human review" }).click();
+  const exceptionSaved = page.getByRole("heading", { name: /Proposal #\d+ submitted/ });
+  await expect(exceptionSaved).toBeVisible();
+  const exceptionId = (await exceptionSaved.textContent()).match(/#(\d+)/)[1];
+  await page.getByRole("button", { name: "Close review" }).click();
   await page.getByRole("link", { name: "Remediations", exact: true }).click();
   await expect(page.locator("tbody")).toContainText(`#${id}`);
   await page.getByRole("link", { name: "Data quality", exact: true }).click();
@@ -138,6 +158,22 @@ test("engineer investigation, independent approval, responsive real-data screens
   await expect(
     page.getByRole("heading", { name: "Simulated outcome" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Close proposal" }).click();
+  await page.getByRole("link", { name: "Approval queue", exact: true }).click();
+  await page.locator("tbody tr").filter({ hasText: `#${exceptionId} / EXCEPTION` })
+    .getByRole("button", { name: "Open", exact: true }).click();
+  await page.getByLabel("Decision reason").fill("Short exception with controls reviewed");
+  await page.getByRole("button", { name: "Grant exception" }).click();
+  await expect(page.getByRole("dialog", { name: "Proposal review" }).locator(".pill")).toHaveText("GRANTED");
+  await page.getByRole("button", { name: "Close proposal" }).click();
+  await page.getByRole("link", { name: "Exceptions", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Exception expiry" })).toBeVisible();
+  await expect(page.locator("tbody")).toContainText("demo-owner-001");
+  await expect(page.locator("tbody")).toContainText("EXPIRING SOON");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(() => page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth,
+  )).toBe(true);
   await page.screenshot({
     path: "test-results/approval-1280.png",
     fullPage: true,

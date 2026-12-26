@@ -18,6 +18,8 @@ from backend.schemas import (
     ChatAnswer,
     AgentRequest,
     AgentRun,
+    OwnerSuggestion,
+    ExceptionExpiryPage,
 )
 from backend import services as s
 from backend import agent, rag
@@ -109,6 +111,22 @@ def violations(
 @compliance.get("/violations/{ident}", response_model=Violation)
 def violation(ident: RecordId) -> dict:
     return s.violation(ident)
+
+
+@compliance.get("/violations/{ident}/owner-suggestion", response_model=OwnerSuggestion)
+def suggest_owner(ident: RecordId) -> dict:
+    return s.owner_suggestion(ident)
+
+
+@workflow.get("/exceptions/expiry", response_model=ExceptionExpiryPage)
+def expiry(
+    within_days: int = Query(7, ge=1, le=30),
+    state: Literal["NOT_STARTED", "ACTIVE", "EXPIRING_SOON", "EXPIRED"] | None = None,
+    page: int = Query(1, ge=1, le=2147483647),
+    page_size: int = Query(20, ge=1, le=100),
+    user: User = Depends(current_user),
+):
+    return s.exception_expiry(within_days, state, page, page_size)
 
 
 @compliance.get("/quality", response_model=Page[QualityResult])

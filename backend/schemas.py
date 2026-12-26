@@ -85,6 +85,28 @@ class Violation(BaseModel):
     tags: dict[str, str]
 
 
+class OwnerSuggestion(BaseModel):
+    suggested_owner: str | None
+    basis: str
+    historical_matches: int
+    requires_confirmation: bool = True
+
+
+class ExceptionExpiry(BaseModel):
+    id: int
+    remediation_id: int
+    resource_id: str
+    rule_code: str
+    owner: str
+    valid_from: datetime
+    valid_until: datetime
+    state: Literal["NOT_STARTED", "ACTIVE", "EXPIRING_SOON", "EXPIRED"]
+
+
+class ExceptionExpiryPage(Page[ExceptionExpiry]):
+    counts: dict[str, int]
+
+
 class DailyScore(BaseModel):
     day: date
     passed: int
