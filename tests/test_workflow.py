@@ -1,6 +1,9 @@
 """DB integration: set RUN_DB_TESTS=1; temporary users/proposals are cleaned up."""
 
 import os
+import hashlib
+import json
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 import pytest
@@ -9,6 +12,7 @@ from backend.main import app
 from backend.database import connect_database
 from backend.auth import password_hash
 from backend.services import query
+from pipelines.run_pipeline import run
 
 pytestmark = pytest.mark.skipif(
     os.getenv("RUN_DB_TESTS") != "1", reason="Requires initialized test database"
@@ -102,6 +106,19 @@ def test_auth_and_views(accounts):
     assert hint.json()["requires_confirmation"] is True
     assert c.get(f"/violations/{missing['id']}/owner-suggestion").status_code == 401
     assert c.get("/violations/999999999999/owner-suggestion", headers=t[0]).status_code == 404
+
+
+def test_role_change_and_deactivation_take_effect_without_new_login(accounts):
+    c, tokens, ids = accounts
+    v = c.get("/violations?rule=BUCKET_ENCRYPTION&page_size=1", headers=tokens[0]).json()["items"][0]
+    draft = c.post(f"/remediations/{v['id']}/draft", headers=tokens[0], json={"kind": "FIX"}).json()
+    with connect_database() as conn:
+        conn.execute("UPDATE users SET role='engineer' WHERE id=%s", (ids[1],))
+        conn.execute("UPDATE users SET active=false WHERE id=%s", (ids[0],))
+    assert c.get("/auth/me", headers=tokens[0]).status_code == 401
+    assert c.get("/auth/me", headers=tokens[1]).json()["role"] == "engineer"
+    assert c.post(f"/remediations/{draft['id']}/approve", headers=tokens[1], json={"reason": "Former approver"}).status_code == 403
+    assert c.get(f"/remediations/{draft['id']}", headers=tokens[1]).json()["status"] == "PENDING"
 
 
 def test_fix_independent_approval_and_history(accounts):
@@ -317,8 +334,54 @@ def test_input_boundaries_and_empty_results(accounts):
         assert c.get(path, headers=t[0]).status_code == 422, path
     result = c.get("/violations?search=no-such-synthetic-resource", headers=t[0]).json()
     assert result["items"] == [] and result["total"] == 0
+    assert c.get("/violations?search=%25", headers=t[0]).json()["total"] == 0
+    assert c.get("/violations?search=%21", headers=t[0]).json()["total"] == 0
     result = c.get("/posture?account=no-such-account", headers=t[0]).json()
     assert result == {"latest": None, "trend": [], "groups": [], "group_by": "account"}
+
+
+def test_conflicting_historical_retry_preserves_quality_results(tmp_path):
+    day = "2026-11-30"
+    before = query(
+        "SELECT check_name,passed,detail,checked_at FROM quality_results WHERE snapshot_date=%s ORDER BY check_name",
+        (day,),
+    )
+    assert len(before) == 9 and all(r["passed"] for r in before)
+    raw = b"{"
+    (tmp_path / f"{day}.json").write_bytes(raw)
+    (tmp_path / "manifest.json").write_text(json.dumps({
+        "resources_per_day": 3000,
+        "snapshots": [{"file": f"{day}.json", "sha256": hashlib.sha256(raw).hexdigest()}],
+    }))
+    with pytest.raises(ValueError, match="Conflicting historical partition"):
+        run(Path(tmp_path))
+    after = query(
+        "SELECT check_name,passed,detail,checked_at FROM quality_results WHERE snapshot_date=%s ORDER BY check_name",
+        (day,),
+    )
+    assert after == before
+
+
+def test_new_snapshot_rejects_changed_resource_identity(tmp_path):
+    day = "2028-01-01"
+    row = json.loads((Path("data/bronze") / "2026-11-30.json").read_text())[0]
+    row["snapshot_date"] = day
+    row["account"] = "different-demo-account"
+    raw = json.dumps([row]).encode()
+    (tmp_path / f"{day}.json").write_bytes(raw)
+    (tmp_path / "manifest.json").write_text(json.dumps({
+        "resources_per_day": 1,
+        "snapshots": [{"file": f"{day}.json", "sha256": hashlib.sha256(raw).hexdigest()}],
+    }))
+    try:
+        with pytest.raises(ValueError, match="Quality checks failed"):
+            run(Path(tmp_path))
+        assert query("SELECT count(*) AS n FROM snapshots WHERE snapshot_date=%s", (day,), one=True)["n"] == 0
+        quality = query("SELECT passed FROM quality_results WHERE snapshot_date=%s AND check_name='stable_identity'", (day,), one=True)
+        assert quality == {"passed": False}
+    finally:
+        with connect_database() as conn:
+            conn.execute("DELETE FROM quality_results WHERE snapshot_date=%s", (day,))
 
 
 def test_tag_simulation_has_consistent_copy(accounts):

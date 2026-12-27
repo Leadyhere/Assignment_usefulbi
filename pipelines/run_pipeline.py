@@ -179,6 +179,12 @@ def run(input_dir, start=None, end=None, expected=None):
                 continue
             raw = (input_dir / filename).read_bytes()
             checksum = hashlib.sha256(raw).hexdigest()
+            previous = conn.execute(
+                "SELECT checksum FROM snapshots WHERE snapshot_date=%s", (day,)
+            ).fetchone()
+            if previous and previous[0] != checksum:
+                # Preserve the quality record associated with the accepted history.
+                raise ValueError("Conflicting historical partition; refusing overwrite")
             try:
                 rows = json.loads(raw)
                 parsed = isinstance(rows, list)
@@ -222,14 +228,7 @@ def run(input_dir, start=None, end=None, expected=None):
             conn.commit()
             if not all(checks.values()):
                 raise ValueError(f"Quality checks failed: {filename}")
-            previous = conn.execute(
-                "SELECT checksum FROM snapshots WHERE snapshot_date=%s", (day,)
-            ).fetchone()
             if previous:
-                if previous[0] != checksum:
-                    raise ValueError(
-                        "Conflicting historical partition; refusing overwrite"
-                    )
                 skipped += 1
                 continue
             with conn.transaction():
