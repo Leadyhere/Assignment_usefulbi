@@ -114,3 +114,18 @@ Trace fix: agent tool inputs are stored with outputs, and proposed fix/exception
 
 Remaining acceptance/documentation: AC-06 is not applicable to the local-only build (no IAM policy used); document that clearly in the runbook. AC-07 must be measured on an 8 GB clean clone. AC-08 requires a green workflow on the eventual final commit. AC-14 needs final history scanning. The deliverable screenshots, Word runbook, 8–12 slide deck, 15-minute demonstration and student review/teach-back remain phase 10. Do not treat generated historical Gold or an exception approval as a real improvement; the UI labels projected outcomes as simulated.
 
+## Final edge verification — 27 December 2026
+
+This checkpoint tests the first three optional features and the rest of the application against the populated clean-check database. It does not alter the original folder's private credentials.
+
+| Area | Result and boundary |
+| --- | --- |
+| Python/database | 65 tests passed, 83.38% backend line coverage. The tests cover invalid ID/page/date inputs, both roles, revoked tokens and changed roles, independent decisions and concurrent approval, exceptions and expiry states, owner inference conflicts, malformed data and stable identity, and rule evaluation. One upstream Starlette/httpx deprecation warning remains. |
+| Historical load safety | A changed old partition is rejected before it can overwrite the accepted date's quality record. A new partition with a changed resource identity records a failed quality check and creates no snapshot. Two identical pipeline reruns loaded 0 and skipped 30 dates each. |
+| Resource search | Literal `%` and `!` return no matching resource IDs rather than acting as wildcard operators. Inputs remain parameterized. |
+| Live local AI | Ollama responded with GOV-01 and a citation for the bucket encryption question; a vacation-leave question produced no unsupported citation. A real agent run selected scoped tools and created a pending proposal, then the disposable user/run/proposal were removed. This is one local smoke sample, not a guarantee of future model responses. |
+| Browser | Three Playwright tests passed twice: engineer proposal and independent approval; exception expiry and state filtering at desktop/mobile widths; expired-session sign-out; supported and unsupported policy-chat rendering. The chat UI test uses controlled HTTP responses; the live backend AI checks above are separate. |
+| Build/config | Ruff, `pip check`, Vite production build and `docker compose config --quiet` passed. GitHub CI supplies the full image and Compose runtime check. |
+
+The Windows Playwright process remained open after all three assertions passed and needed interruption during local web-server teardown. It did not report a failing test; hosted CI must confirm clean process exit. No real cloud resource or IAM policy was exercised. Optional Groq dual review was not tested with a live key.
+

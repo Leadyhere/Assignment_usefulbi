@@ -101,8 +101,10 @@ def violations(values, page, page_size):
     )
     parts.append("rr.status='FAIL'")
     if values.get("search"):
-        parts.append("r.resource_id ILIKE %s")
-        params.append("%" + values["search"] + "%")
+        # The input is a literal resource-ID fragment, not a SQL LIKE pattern.
+        parts.append("r.resource_id ILIKE %s ESCAPE '!'")
+        term = values["search"].replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        params.append("%" + term + "%")
     where = " AND ".join(parts)
     total = query(f"SELECT count(*) AS n {JOIN} WHERE {where}", params, True)["n"]
     items = query(
@@ -129,7 +131,12 @@ def owner_suggestion(ident):
     if v["rule_code"] != "OWNER_REQUIRED" or v["owner"]:
         return {"suggested_owner": None, "basis": "This is not a missing-owner violation.", "historical_matches": 0}
     match = re.fullmatch(r"demo-(s3_bucket|ebs_volume|ec2_instance)-(\d{5})", v["resource_id"])
-    if not match or match.group(1) != v["type"] or not 1 <= int(match.group(2)) <= 3000:
+    if (
+        not match
+        or match.group(1) != v["type"]
+        or not 1 <= int(match.group(2)) <= 3000
+        or ("s3_bucket", "ebs_volume", "ec2_instance")[(int(match.group(2)) - 1) % 3] != v["type"]
+    ):
         return {"suggested_owner": None, "basis": "No supported demo naming convention.", "historical_matches": 0}
     candidate = f"demo-owner-{(int(match.group(2)) - 1) % 60 + 1:03d}"
     history = query(

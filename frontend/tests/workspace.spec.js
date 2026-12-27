@@ -170,6 +170,11 @@ test("engineer investigation, independent approval, responsive real-data screens
   await expect(page.getByRole("heading", { name: "Exception expiry" })).toBeVisible();
   await expect(page.locator("tbody")).toContainText("demo-owner-001");
   await expect(page.locator("tbody")).toContainText("EXPIRING SOON");
+  await page.getByLabel("State", { exact: true }).selectOption("EXPIRED");
+  await expect(page.getByLabel("State", { exact: true })).toHaveValue("EXPIRED");
+  await expect(page.locator("tbody")).not.toContainText("demo-owner-001");
+  await page.getByLabel("State", { exact: true }).selectOption("");
+  await expect(page.locator("tbody")).toContainText("demo-owner-001");
   await page.setViewportSize({ width: 375, height: 812 });
   await expect.poll(() => page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -179,4 +184,58 @@ test("engineer investigation, independent approval, responsive real-data screens
     fullPage: true,
   });
   expect(errors).toEqual([]);
+});
+
+test("expired browser session returns to sign-in", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Username", { exact: true }).fill("engineer");
+  await page.getByLabel("Password", { exact: true }).fill(process.env.ENGINEER_PASSWORD);
+  await page.getByRole("button", { name: "Sign in to workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Know where you stand." })).toBeVisible();
+  await page.route("**/api/quality?**", (route) => route.fulfill({
+    status: 401,
+    contentType: "application/json",
+    body: JSON.stringify({error:{message:"Invalid or expired token"}}),
+  }));
+  await page.getByRole("link", { name: "Data quality", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sign in to workspace" })).toBeVisible();
+  await expect(page.getByText(/session.*expired/i)).toBeVisible();
+});
+
+test("policy chat renders source evidence and abstention", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Username", { exact: true }).fill("engineer");
+  await page.getByLabel("Password", { exact: true }).fill(process.env.ENGINEER_PASSWORD);
+  await page.getByRole("button", { name: "Sign in to workspace" }).click();
+  await expect(page.getByRole("heading", { name: "Know where you stand." })).toBeVisible();
+  await page.route("**/api/chat", (route) => {
+    const body = route.request().postDataJSON();
+    const supported = body.question.includes("encryption");
+    if (supported) expect(body.document_id).toBe("governance");
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(supported ? {
+        supported: true,
+        answer: "GOV-01: Buckets need encryption.",
+        citations: [{ document_id: "governance", section: "GOV-01",
+          source_revision: 1, excerpt: "Every bucket must have encrypted true." }],
+      } : {
+        supported: false,
+        answer: "I cannot find support for that in the project policy documents.",
+        citations: [],
+      }),
+    });
+  });
+  await page.getByRole("link", { name: "Policy chat", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ask", exact: true })).toBeDisabled();
+  await page.getByLabel("Document").selectOption("governance");
+  await page.getByLabel("Question").fill("Why does a bucket need encryption?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Policy answer" })).toBeVisible();
+  await expect(page.locator(".policy-chat-result")).toContainText("governance / GOV-01 / revision 1");
+  await page.getByLabel("Question").fill("What is the vacation leave policy?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No supported answer" })).toBeVisible();
+  await expect(page.locator(".policy-chat-result blockquote")).toHaveCount(0);
 });
