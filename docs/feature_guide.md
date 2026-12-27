@@ -33,7 +33,7 @@ For example, a bucket has `encrypted=false`. Its encryption check fails. An engi
 | Human approval and audit | A different approver reads evidence and approves or rejects with a reason. Self-approval is blocked. Simulated outcomes and exceptions are separate from original observations. | `backend/services.py:decide`, `frontend/src/pages.jsx:ReviewPanel` |
 | **Exception expiry** (new) | Open **Exceptions**. Filter not started, active, expiring soon or expired; choose a 3/7/14/30-day window. See responsible owner, end date and proposal. Refresh recomputes the dates. It does not send alerts. | `backend/services.py:exception_expiry`, `frontend/src/pages.jsx:Exceptions` |
 | Policy chat | Ask about fictional project policies; supported responses cite sections and unsupported questions abstain. Requires local Ollama and policy indexing. | `backend/rag.py`, `docs/policies/`, `frontend/src/pages.jsx:PolicyChat` |
-| Engineer and approver login | Role checks run on the server; passwords are hashed, tokens expire after an hour, and no approver may approve their own proposal. | `backend/auth.py`, `frontend/src/main.jsx` |
+| Engineer and approver login | Role checks run on the server; passwords are hashed, tokens expire after an hour, and no approver may approve their own proposal. An isolated local demo can explicitly opt into role-name passwords in its private `.env`; existing account hashes must be changed separately. | `backend/auth.py`, `frontend/src/main.jsx` |
 | Setup, Docker and CI | Run locally or in Compose. CI checks seeded data, backend tests, UI build, browser flow, Docker images and a stack smoke test. | `infra/setup_local.py`, `docker-compose.yml`, `.github/workflows/ci.yml` |
 
 ## Learn it in this order

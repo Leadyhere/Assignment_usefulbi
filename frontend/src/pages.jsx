@@ -135,7 +135,6 @@ export function Login({ onLogin, expired }) {
           <span className="brand-mark">P</span>PolicyGuard
         </div>
         <div>
-          <div className="eyebrow">CLOUD GOVERNANCE, EXPLAINED</div>
           <h1>
             A clearer view.
             <br />A considered decision.
@@ -144,15 +143,7 @@ export function Login({ onLogin, expired }) {
             Understand your cloud posture, investigate policy violations, and
             review every proposed change.
           </p>
-          <div className="story-grid">
-            <span>30 days of history</span>
-            <span>12 policy checks</span>
-            <span>Human approval</span>
-          </div>
         </div>
-        <small>
-          Built for fictional infrastructure. Every change is simulated.
-        </small>
       </section>
       <section className="login-panel">
         <form onSubmit={submit}>
@@ -191,10 +182,6 @@ export function Login({ onLogin, expired }) {
           <button className="primary full" disabled={busy}>
             {busy ? "Signing in…" : "Sign in to workspace "}
           </button>
-          <p className="hint">
-            Use your local engineer or approver credentials. Sessions stay in
-            memory and end on refresh.
-          </p>
         </form>
       </section>
     </div>

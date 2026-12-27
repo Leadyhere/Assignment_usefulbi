@@ -38,7 +38,7 @@ Score = 100 × PASS / (PASS + FAIL); NOT_APPLICABLE is excluded. On the latest g
 
 Windows PowerShell, Python 3.14, Node.js 24, Docker Desktop/Linux containers and Git. For AI demonstrations also install Ollama and pull `qwen3:1.7b` and `all-minilm`. Deterministic rules and dashboard do not require a model. The user confirmed a fresh clone ran on this actual 8 GB laptop in under 30 minutes, excluding model download; an exact stopwatch trace was not retained.
 
-Run `python -m infra.setup_local` in a fresh clone to create a private `.env` with random demo passwords and secrets. It never replaces an existing `.env`; [.env.example](.env.example) lists the settings. Sign in as `engineer` or `approver` using their respective values in that folder's private `.env`. Seeding uses `ON CONFLICT DO NOTHING`: editing `.env` does not update an already-seeded database account. Do not commit or screenshot credentials. Ollama is the default and needs no Groq key. Optional dual review requires a private `GROQ_API_KEY`; it has not been tested with a real key and cannot replace human approval.
+Run `python -m infra.setup_local` in a fresh clone to create a private `.env` with random demo passwords and secrets. It never replaces an existing `.env`; [.env.example](.env.example) lists the settings. Sign in as `engineer` or `approver` using their respective values in that folder's private `.env`. An isolated local demo can opt into the exact role-name passwords (`engineer` and `approver`) with `ALLOW_INSECURE_DEMO_PASSWORDS=1` in its private `.env`; this is intentionally unsuitable for any shared or deployed instance. Seeding uses `ON CONFLICT DO NOTHING`: editing `.env` does not update an already-seeded database account. Do not commit or screenshot credentials. Ollama is the default and needs no Groq key. Optional dual review requires a private `GROQ_API_KEY`; it has not been tested with a real key and cannot replace human approval.
 
 ## Run locally
 
@@ -74,6 +74,35 @@ docker compose up --build -d --wait api frontend
 ```
 
 Open http://127.0.0.1:8080. Stop a separate Uvicorn on port 8000 first. `docker compose down` keeps the database volume; `down -v` removes it. Container Bronze is a named volume; host Python writes `data/bronze`.
+
+### Start again after the first setup
+
+Run these commands from the repository root. The database keeps its already-loaded snapshots, so there is no need to rerun the pipeline or rebuild unchanged images.
+
+**Docker website:**
+
+```powershell
+docker compose up -d --wait db api frontend
+```
+
+Open http://127.0.0.1:8080. When source code changes, rebuild the affected image once, for example `docker compose up -d --build --wait api frontend`. A separate clean-check copy cannot use the same host ports at the same time.
+
+**VS Code development website:** start the database, then use two terminal tabs for the API and frontend:
+
+```powershell
+docker compose stop api frontend
+docker compose up -d db
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
+```
+
+In a second terminal, from the repository root:
+
+```powershell
+cd frontend
+npm.cmd run dev
+```
+
+Open http://127.0.0.1:5173. Leave the two terminal processes running while you use this mode; stop them with Ctrl+C. Use one mode at a time to avoid port 8000 conflicts. For either mode, `docker compose stop` stops containers without deleting the database volume.
 
 For AI, run `ollama pull qwen3:1.7b`, `ollama pull all-minilm` and `.\.venv\Scripts\python.exe -m backend.rag` with Ollama and DB running. Reindex after policy/model edits. For the container DB, instead run `docker compose exec api python -m backend.rag`; the API reaches host Ollama at `host.docker.internal:11434`.
 

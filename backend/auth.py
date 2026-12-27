@@ -109,7 +109,14 @@ def seed_users():
             ("approver", "approver", "APPROVER_PASSWORD"),
         ]:
             password = os.getenv(key, "")
-            if len(password) < 12 or password.startswith("replace_"):
+            # Short role-name passwords are permitted only for this opt-in local demo.
+            demo_password = (
+                os.getenv("ALLOW_INSECURE_DEMO_PASSWORDS") == "1"
+                and password == name
+            )
+            if (len(password) < 12 and not demo_password) or password.startswith(
+                "replace_"
+            ):
                 raise ValueError(f"{key} must contain at least 12 characters")
             conn.execute(
                 "INSERT INTO users(username,password_hash,role) VALUES (%s,%s,%s) ON CONFLICT(username) DO NOTHING",
