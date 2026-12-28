@@ -20,7 +20,7 @@ from backend.api import compliance, workflow
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-app = FastAPI(title="PolicyGuard API", version="0.1.0")
+app = FastAPI(title="PolicyGuard API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv(
