@@ -17,10 +17,12 @@ import psycopg
 from backend.database import check_database
 from backend.auth import router as auth_router
 from backend.api import compliance, workflow
+from backend.security import SecurityMiddleware, SECURITY_HEADERS
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 app = FastAPI(title="PolicyGuard API", version="1.0.0")
+app.add_middleware(SecurityMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv(
@@ -68,7 +70,7 @@ def error_response(request, status, message, headers=None):
                 "request_id": getattr(request.state, "request_id", None),
             }
         },
-        headers=headers,
+        headers={**SECURITY_HEADERS, **(headers or {})},
     )
 
 

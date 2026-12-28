@@ -20,6 +20,7 @@ password_hash = PasswordHash.recommended()
 dummy_hash = password_hash.hash("dummy-not-a-login")
 attempts = {}
 lock = Lock()
+MAX_LOGIN_PEERS = 4096
 
 
 def secret():
@@ -47,9 +48,13 @@ def current_user(token: str = Depends(bearer)):
             secret(),
             algorithms=["HS256"],
             issuer="policyguard",
-            options={"require": ["exp", "sub", "iss"]},
+            audience="policyguard-api",
+            options={"require": ["exp", "iat", "sub", "iss", "aud"]},
         )
-        user = find_user("id", int(claims["sub"]))
+        ident = int(claims["sub"])
+        if not 1 <= ident <= 9223372036854775807:
+            raise ValueError("Invalid user identifier")
+        user = find_user("id", ident)
     except (jwt.InvalidTokenError, ValueError, KeyError):
         raise HTTPException(
             401, "Invalid or expired token", headers={"WWW-Authenticate": "Bearer"}
@@ -72,10 +77,18 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
     peer = request.client.host if request.client else "unknown"
     now = time.monotonic()
     with lock:
-        attempts[peer] = [t for t in attempts.get(peer, []) if now - t < 60]
+        for key in list(attempts):
+            attempts[key] = [t for t in attempts[key] if now - t < 60]
+            if not attempts[key]:
+                del attempts[key]
+        if peer not in attempts and len(attempts) >= MAX_LOGIN_PEERS:
+            raise HTTPException(429, "Login capacity reached; try again later", headers={"Retry-After": "60"})
+        attempts.setdefault(peer, [])
         if len(attempts[peer]) >= 20:
-            raise HTTPException(429, "Too many login attempts; wait one minute")
+            raise HTTPException(429, "Too many login attempts; wait one minute", headers={"Retry-After": "60"})
         attempts[peer].append(now)
+    if not 1 <= len(form.username) <= 120 or not 1 <= len(form.password) <= 1024:
+        raise HTTPException(422, "Invalid credential length")
     user = find_user("username", form.username)
     valid = password_hash.verify(
         form.password, user["password_hash"] if user else dummy_hash
@@ -89,6 +102,8 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends()):
             {
                 "sub": str(user["id"]),
                 "iss": "policyguard",
+                "aud": "policyguard-api",
+                "iat": datetime.now(timezone.utc),
                 "exp": datetime.now(timezone.utc) + timedelta(minutes=60),
             },
             secret(),

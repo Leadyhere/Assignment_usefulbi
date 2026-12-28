@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 from typing import Generic, Literal, TypeVar
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class Token(BaseModel):
@@ -18,6 +18,7 @@ class User(BaseModel):
 
 
 class Draft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     kind: Literal["FIX", "EXCEPTION"] = "FIX"
     note: str = Field(default="", max_length=2000)
     value: str | None = Field(default=None, max_length=120)
@@ -48,6 +49,7 @@ class Draft(BaseModel):
 
 
 class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     reason: str = Field(min_length=1, max_length=2000)
 
 
@@ -146,6 +148,7 @@ class Citation(BaseModel):
 
 
 class ChatQuestion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     question: str = Field(min_length=3, max_length=500)
     document_id: Literal["tagging", "governance", "exceptions"] | None = None
 

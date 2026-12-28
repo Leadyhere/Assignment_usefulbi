@@ -43,6 +43,8 @@ def check_stack(base_url):
                 "auth/token", data={"username": role, "password": password}
             )
             assert response.status_code == 200, f"{role} login failed"
+            assert response.headers.get("cache-control") == "no-store"
+            assert response.headers.get("x-content-type-options") == "nosniff"
             headers = {"Authorization": "Bearer " + response.json()["access_token"]}
             assert client.get("auth/me", headers=headers).json()["role"] == role
             if role == "engineer":
@@ -85,6 +87,12 @@ def check_stack(base_url):
         assert ui.status_code == 200 and 'id="root"' in ui.text, (
             "SPA route fallback failed"
         )
+        assert ui.headers.get("x-frame-options") == "DENY"
+        assert "frame-ancestors 'none'" in ui.headers.get("content-security-policy", "")
+        assert "script-src 'self'" in ui.headers.get("content-security-policy", "")
+        oversized = client.post("auth/token", content=b"x" * 32769)
+        assert oversized.status_code == 413
+        assert oversized.json()["error"]["message"] == "Request body exceeds 32 KiB"
     print(
         "Stack passed: readiness, auth/roles, 30-day Gold scores, 12 rules, quality, filters and SPA routing."
     )
