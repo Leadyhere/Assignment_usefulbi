@@ -376,7 +376,12 @@ def decide(ident, body, user, approve):
             else:
                 from backend.schemas import Draft
 
-                proposal = Draft(**r["proposal"])
+                # Stored proposals also contain server-owned evidence metadata.
+                # Validate only request fields here; the HTTP schema stays strict.
+                proposal = Draft.model_validate({
+                    key: value for key, value in r["proposal"].items()
+                    if key in Draft.model_fields
+                })
                 if (
                     not v["owner"]
                     or v["rule_code"] == "OWNER_REQUIRED"
@@ -401,3 +406,4 @@ def decide(ident, body, user, approve):
             (ident, user.id, status, body.reason),
         )
         return query("SELECT * FROM remediations WHERE id=%s", (ident,), True, conn)
+
