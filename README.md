@@ -1,137 +1,248 @@
-# PolicyGuard
+# PolicyGuard – Cloud Governance and Compliance
 
-Cloud governance demonstration for assignment UBI-EC27-37. The inventory, dates, accounts and policies are fictional. Every approved action is simulated; the application has no cloud write integration.
+> UsefulBI Pre-Onboarding Engineering Challenge 2027 · Assignment ID: `UBI-EC27-37` · Candidate: `Aviral Nirgun`
 
-## Overview and objectives
+## 1. Overview
 
-1. Detect policy violations in a seeded 30-day cloud inventory and show compliance by date, account, team and rule.
-2. Explain policies through a local assistant that cites the supplied project policy sections and declines unsupported questions.
-3. Investigate violations with a bounded local agent, then let an independent human approver decide on a simulated fix or temporary exception.
+PolicyGuard helps engineers find cloud resources that breach policy and determine which settings caused each failure. An independent approver reviews proposed fixes and temporary exceptions, then records a decision and a reason. Approved fixes run on a copy of the resource, preserving the original compliance history.
 
-An engineer explores and proposes. An approver reviews evidence and decides. A successful data-quality check says a daily input file is usable; it does not mean all resources comply.
+| Measure | Result for 30 November 2026 |
+|---|---|
+| Compliance across applicable checks | 78.86% (20,765 of 26,330) |
+| Resources with at least one failed check | 2,660 of 3,000 |
+| Buckets that failed the encryption rule | 378 of 1,000 |
 
-## Architecture
+[View application screenshots](#11-screenshots) · [Run locally](#7-run-locally) · [Check the latest CI run](https://github.com/Leadyhere/Assignment_usefulbi/actions/workflows/ci.yml)
 
-The seeded Python generator writes daily Bronze JSON. The pipeline validates each file, loads normalized Silver tables, evaluates twelve deterministic rules, and persists Gold rule results and aggregates in PostgreSQL/pgvector. FastAPI exposes authenticated read and workflow APIs to a React/Vite SPA. Ollama embeds three policy documents into pgvector and selects source-backed sentences for chat. The agent asks local `qwen3:1.7b` to select only allowed, server-scoped tools; it stores a trace and can create only a pending proposal. Separate authenticated approval writes the simulated result and audit atomically. See [architecture.md](architecture.md) and [technical runbook](docs/PolicyGuard_Technical_Runbook.docx).
+## 2. Architecture
 
-## Features
+![Architecture](docs/architecture.png)
 
-- Overview: 30-day chart, chosen snapshot, score and account/team/rule breakdown.
-- Violations: search, filters, pagination, resource facts and policy evidence.
-- Data quality: nine persisted input checks per day, separately from policy failures.
-- Policy chat: document filter, section citation and explicit unsupported response.
-- Remediations: manual/agent drafts, policy citations, optional tool trace, independent decision reason and audit. Tag fixes require a human-confirmed replacement value. Temporary exceptions require an owner, controls, reason and bounded duration.
-- Owner suggestions: missing-owner violations can suggest an owner from a demo ID and corroborating historical tags; a person must confirm before proposing a fix.
-- Exception expiry: the Exceptions page shows approved allowances as active, upcoming, expiring or expired; it refreshes on demand and does not send alerts.
-- Rule as code: twelve deterministic checks are defined in validated `pipelines/rules.yaml`; a rule set fingerprint prevents silent changes to existing Gold history.
-- Authentication: `engineer` and `approver` demo roles; Argon2 hashes; one-hour JWT in browser memory; backend role enforcement and no self-approval.
+| Tier | Technology | Folder |
+|---|---|---|
+| Presentation | React 19, React Router, Vite, Nginx | `frontend/` |
+| Application | FastAPI, Pydantic, Psycopg, PostgreSQL 17, JWT, Argon2 | `backend/`, `infra/schema.sql` |
+| Data & AI | Python, YAML rules, Ollama, pgvector, custom investigation agent | `pipelines/`, `backend/rag.py`, `backend/agent.py` |
+| DevOps | Docker, Docker Compose, GitHub Actions | `infra/`, `.github/workflows/` |
 
-The [feature guide](docs/feature_guide.md) records every feature in simple words, where to try it, where its code lives and a six-step learning path.
+The Python pipeline evaluates the rules and stores the results in PostgreSQL. FastAPI serves those results to React and enforces review permissions. Ollama supports policy questions and investigations. The dashboard and rule engine run independently of the models.
 
-## Dataset
+[Architecture and design decisions](architecture.md) · [Database diagram](docs/schema_er.png) · [Security controls](SECURITY.md)
 
-Seed 42 produces 3,000 stable fictional resources across three fictional accounts for 1–30 November 2026: 90,000 observations and 1,080,000 rule results. The 30 daily JSON files are regenerated locally; a compatible sample and manifest are committed. Bronze is raw JSON; Silver is `resources`, `snapshots`, `resource_snapshots`; Gold is `rule_results`, `daily_compliance`. Nine quality checks per day yield 270 results. An identical second load skips all partitions; a conflicting historical partition is rejected.
+## 3. Features
 
-Score = 100 × PASS / (PASS + FAIL); NOT_APPLICABLE is excluded. On the latest generated date, 20,765 checks passed, 5,565 failed, 9,670 were not applicable: 78.86%. These are checks, not distinct resources. No external dataset was downloaded; external dataset URL/licence does not apply. No public repository licence is assigned. The three [project policies](docs/policies) are AI-assisted fictional drafts, not company or official AWS policy.
+- [x] FR-M01 – Generate 30 daily snapshots of 3,000 fictional resources across three accounts.
+- [x] FR-M02 – Preserve raw JSON in Bronze, validate and normalise observations in Silver, and store policy results and daily totals in Gold.
+- [x] FR-M03 – Evaluate 12 rules covering tags, encryption, public access, permitted regions and idle resources.
+- [x] FR-M04 – Explore a 30-day compliance trend and compare results by account, team or rule.
+- [x] FR-M05 – Answer policy questions with document, section and revision citations. Decline questions the documents cannot support.
+- [x] FR-M06 – Investigate a violation with a local agent and retain its tool calls, evidence and proposed action for review.
+- [x] FR-M07 – Require a separate approver and record the decision, reason, reviewer and timestamp.
+- [x] FR-G01 – Suggest an owner from the resource name and check available history for conflicts. Require manual confirmation.
+- [x] FR-G02 – View upcoming, active, expiring and expired exceptions with review windows of 3, 7, 14 or 30 days.
+- [x] FR-G03 – Validate [YAML rule definitions](pipelines/rules.yaml) and check their fingerprint before loading additional data.
 
-## Prerequisites and configuration
+See the [feature guide](docs/feature_guide.md) for screen-by-screen instructions.
 
-Windows PowerShell, Python 3.14, Node.js 24, Docker Desktop/Linux containers and Git. For AI demonstrations also install Ollama and pull `qwen3:1.7b` and `all-minilm`. Deterministic rules and dashboard do not require a model. The user confirmed a fresh clone ran on this actual 8 GB laptop in under 30 minutes, excluding model download; an exact stopwatch trace was not retained.
+## 4. Datasets
 
-Run `python -m infra.setup_local` in a fresh clone to create a private `.env` with random demo passwords and secrets. It never replaces an existing `.env`; [.env.example](.env.example) lists the settings. Sign in as `engineer` or `approver` using their respective values in that folder's private `.env`. An isolated local demo can opt into the exact role-name passwords (`engineer` and `approver`) with `ALLOW_INSECURE_DEMO_PASSWORDS=1` in its private `.env`; this is intentionally unsuitable for any shared or deployed instance. Seeding uses `ON CONFLICT DO NOTHING`: editing `.env` does not update an already-seeded database account. Do not commit or screenshot credentials. Ollama is the default and needs no Groq key. Optional dual review requires a private `GROQ_API_KEY`; it has not been tested with a real key and cannot replace human approval.
+| Dataset | Source URL | Licence | Downloaded on | Volume |
+|---|---|---|---|---|
+| Synthetic cloud inventory | [Inventory generator](pipelines/generate_synthetic.py) | Project-generated data | Generated locally | 3,000 resources × 30 dates = 90,000 observations |
+| Governance, tagging and exception policies | [Policy documents](docs/policies/) | Project-authored content | Included in the repository | 3 documents, 18 sections |
 
-## Run locally
+Docker Compose generates the inventory during the first load. To generate the same files separately from the repository root, run `python -m pipelines.generate_synthetic --seed 42`. The repository includes a [10-record sample](data/bronze/sample.json) and a [checksum manifest](data/bronze/manifest.json).
 
-In PowerShell from the repository root:
+The snapshots cover **1–30 November 2026**. The pipeline produces **1,080,000 rule results** and runs nine quality checks per file. All **270 file checks** passed for this dataset. Each resource can fail more than one rule.
+
+**Compliance score** = `100 × PASS / (PASS + FAIL)`. On 30 November, 20,765 checks passed and 5,565 failed, giving **78.86% compliance**. The calculation excludes 9,670 `NOT_APPLICABLE` results. The 5,565 failures affected 2,660 distinct resources.
+
+## 5. Prerequisites
+
+- Git and Python 3.14 for the setup commands below.
+- Docker Desktop with Linux containers and Docker Compose v2.
+- Ollama for Policy chat and agent investigations.
+- Node.js 24 and npm for frontend development and browser tests outside Docker.
+
+Start Docker Desktop and Ollama. Download the models once in PowerShell.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
-.\.venv\Scripts\python.exe -m pip install --no-deps -e .
-.\.venv\Scripts\python.exe -m infra.setup_local
-docker compose up -d db
-.\.venv\Scripts\python.exe -m backend.database --init
-.\.venv\Scripts\python.exe -m pipelines.generate_synthetic
-.\.venv\Scripts\python.exe -m pipelines.run_pipeline
-.\.venv\Scripts\python.exe -m backend.auth
-.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
+ollama pull qwen3:1.7b
+ollama pull all-minilm
 ```
 
-In another PowerShell terminal:
+## 6. Configuration
+
+For a fresh installation, open PowerShell in the parent directory and run the following commands. If you already have a checkout, open its root directory and run only the last command.
 
 ```powershell
-cd frontend
-npm ci
-npm run dev
+git clone https://github.com/Leadyhere/Assignment_usefulbi.git
+Set-Location Assignment_usefulbi
+python -m infra.setup_local
 ```
 
-Open http://127.0.0.1:5173; API documentation http://127.0.0.1:8000/docs; readiness http://127.0.0.1:8000/health. Host DB is 127.0.0.1:55432; containers use db:5432. For a container-only app after `.env` exists:
+The setup helper creates a private `.env` from [`.env.example`](.env.example), generates random credentials and preserves any existing configuration. **Never commit `.env`.**
+
+| Variable | Purpose |
+|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database name and credentials. |
+| `POSTGRES_HOST`, `POSTGRES_PORT` | Host applications use `127.0.0.1:55432`. Compose services use `db:5432`. |
+| `JWT_SECRET` | Signs and validates access tokens. Use at least 32 characters. |
+| `ENGINEER_PASSWORD`, `APPROVER_PASSWORD` | Initial passwords for the `engineer` and `approver` accounts. |
+| `ALLOW_INSECURE_DEMO_PASSWORDS` | Keep disabled to enforce the password length requirement for local accounts. |
+| `FRONTEND_ORIGINS` | Browser origins permitted to access the API. |
+| `OLLAMA_URL`, `CHAT_MODEL`, `EMBED_MODEL` | Ollama endpoint, chat model and embedding model. |
+| `AGENT_REVIEW_MODE` | Defaults to `local`. Use `dual` to request an additional review through Groq before drafting a proposal. |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Hosted review credentials and model. Local mode requires neither setting. |
+| `VITE_API_BASE_URL` | Optional frontend API base path. Defaults to `/api`. |
+
+## 7. Run locally
+
+Run these commands from the repository root with Ollama running.
 
 ```powershell
-docker compose up -d db
+docker compose up -d --wait db
 docker compose --profile data run --build --rm pipeline
 docker compose up --build -d --wait api frontend
+docker compose exec api python -m backend.rag
 ```
 
-Open http://127.0.0.1:8080. Stop a separate Uvicorn on port 8000 first. `docker compose down` keeps the database volume; `down -v` removes it. Container Bronze is a named volume; host Python writes `data/bronze`.
+A fresh load processes 30 snapshots. An identical rerun reports `loaded: 0, skipped: 30` because the database already contains those dates. The final command indexes 18 policy sections.
 
-### Start again after the first setup
+Open the [website](http://127.0.0.1:8080), [API documentation](http://127.0.0.1:8000/docs) or [health endpoint](http://127.0.0.1:8000/health).
 
-Run these commands from the repository root. The database keeps its already-loaded snapshots, so there is no need to rerun the pipeline or rebuild unchanged images.
+### Review a violation
 
-**Docker website:**
+1. Sign in as `engineer` using the corresponding password from this installation’s `.env`.
+2. Open **Violations**, filter by **Bucket encryption** and select **Review**.
+3. Check the resource settings against **GOV-01**. Select **Simulated fix**. Encryption changes require no tag value.
+4. Choose **Submit for human review** or **Investigate with local agent**.
+5. Sign out, sign in as `approver` and open **Approval queue**. Review the evidence and approve or reject the request with a reason.
+6. Open **Remediations** to inspect the outcome and audit history.
+
+### Restart or stop
+
+For later sessions, start Docker Desktop and run the following command from the same folder. Start Ollama when using the AI features.
 
 ```powershell
 docker compose up -d --wait db api frontend
 ```
 
-Open http://127.0.0.1:8080. When source code changes, rebuild the affected image once, for example `docker compose up -d --build --wait api frontend`. A separate clean-check copy cannot use the same host ports at the same time.
+Run `docker compose down` to stop the services and retain the stored data. Repeat the indexing command after changing the policy documents or embedding model.
 
-**VS Code development website:** start the database, then use two terminal tabs for the API and frontend:
+## 8. Tests and CI
 
-```powershell
-docker compose stop api frontend
-docker compose up -d db
-.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
-```
-
-In a second terminal, from the repository root:
+Use a separate test database because the browser tests create simulated decisions. Stop any development servers on ports `8000` and `5173`. Run these commands from the repository root in PowerShell using the default settings from section 6. The first command stops the local stack so the test database can use port `55432`.
 
 ```powershell
-cd frontend
-npm.cmd run dev
-```
+docker compose down
+docker compose -p policyguard_test up -d --wait db
 
-Open http://127.0.0.1:5173. Leave the two terminal processes running while you use this mode; stop them with Ctrl+C. Use one mode at a time to avoid port 8000 conflicts. For either mode, `docker compose stop` stops containers without deleting the database volume.
-
-For AI, run `ollama pull qwen3:1.7b`, `ollama pull all-minilm` and `.\.venv\Scripts\python.exe -m backend.rag` with Ollama and DB running. Reindex after policy/model edits. For the container DB, instead run `docker compose exec api python -m backend.rag`; the API reaches host Ollama at `host.docker.internal:11434`.
-
-## Tests and CI
-
-```powershell
-.\.venv\Scripts\python.exe -m pip check
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe -m pip install --no-deps -e .
 .\.venv\Scripts\python.exe -m ruff check backend pipelines tests infra
-$env:RUN_DB_TESTS='1'
+.\.venv\Scripts\python.exe -m pipelines.generate_synthetic --seed 42
+.\.venv\Scripts\python.exe -m pipelines.run_pipeline
+$env:RUN_DB_TESTS = "1"
 .\.venv\Scripts\python.exe -m pytest -q --cov=backend --cov-report=term-missing --cov-fail-under=60
-cd frontend
+Remove-Item Env:RUN_DB_TESTS
+.\.venv\Scripts\python.exe -m backend.auth
+
+Push-Location frontend
+npm ci
 npm run build
+npx playwright install chromium
+$env:CI = "1"
 npx playwright test
+Remove-Item Env:CI
+Pop-Location
+docker compose -p policyguard_test down
 ```
 
-DB tests need initialized/populated tables. Browser tests need seeded users and Chromium, and leave a labelled simulated approval. [CI](.github/workflows/ci.yml) runs on push/PR: installs, lints, loads data twice, tests coverage and browser, builds UI and three images, and checks the full Compose stack via authenticated HTTP. See [verification](docs/verification.md) for commit-specific evidence.
+After testing, use the restart command in section 7 to return to the demonstration database.
 
-RAG evaluation recorded 18/18 correct/source-valid responses, 15/15 supported retrieval hit@3 and 3/3 unsupported abstentions. Ten local agent samples had valid citations; these bounded samples do not guarantee future model accuracy. Results: [RAG](docs/rag_evaluation.json), [agent](docs/agent_sample.json).
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pushes and pull requests. It checks dependencies and lint, runs the pipeline twice, tests the backend and browser workflows, builds three Docker images and verifies the running Compose stack.
 
-## Deployment and security
+[Run #59](https://github.com/Leadyhere/Assignment_usefulbi/actions/runs/52288902211) passed for commit [`de81fb1`](https://github.com/Leadyhere/Assignment_usefulbi/commit/de81fb18622bfd3617079cedd06f3348c9154a20). The workflow requires at least 60% backend line coverage. [GitHub Actions](https://github.com/Leadyhere/Assignment_usefulbi/actions) lists the result for each subsequent commit.
 
-Local Compose is the supported assignment deployment. Its health check checks PostgreSQL and pgvector. The SQL initializer is additive version 1, not a migration framework. The YAML rule set is fingerprinted; an edited rule set needs a new isolated database and full reload, preserving previous historical results. No AWS deployment or IAM test was performed, so no AWS permission claim is made. The generated history remains immutable when a fix is simulated; exceptions are separate from compliance. The agent has six selections and 170 seconds, no approval tool, scoped reads and persisted trace. Login rate limiting is process-local and the audit is transactional application data, not an external tamper-proof log.
+## 9. Deployment
 
-## Screenshots, demonstration and acknowledgment
+The local deployment uses Docker Compose. Nginx serves the frontend and forwards `/api` requests to FastAPI. Named volumes retain the inventory and database between restarts. The API reaches Ollama on the host at `host.docker.internal:11434`.
 
-Slides and submission screenshots are pending at the user's direction. Demo: show Overview/date, a bucket violation and citation, a supported/unsupported chat question, an agent pending proposal, then independent approver review. Keep private `.env` out of screenshots.
+A fresh clone started on an 8 GB Windows laptop in under 30 minutes, excluding model downloads. To verify the deployment after section 7, run the following commands.
 
-ChatGPT/Codex substantially assisted with requirements, architecture, policy drafts, source, tests and documentation. Student review, understanding and teach-back remain outstanding. Established packages are installed from their managers, with versions pinned in `requirements-lock.txt` and `frontend/package-lock.json`; upstream licences apply. Primary references: [FastAPI](https://fastapi.tiangolo.com/), [PostgreSQL](https://www.postgresql.org/docs/), [pgvector](https://github.com/pgvector/pgvector), [Ollama](https://docs.ollama.com/api/), [Docker Compose](https://docs.docker.com/compose/), [React](https://react.dev/), [Playwright](https://playwright.dev/).
+```powershell
+docker compose ps
+Invoke-RestMethod http://127.0.0.1:8000/health
+```
 
-## Limitations and future work
+Confirm that the database, API and frontend are running. The health response should show `status: ok`, `database: connected` and `pgvector: enabled`. On **Overview**, select 30 November 2026 with all filters cleared and confirm the 78.86% score.
 
-Fixed synthetic population, no real cloud telemetry/actions, local-only accounts, no registration/password reset, limited model evaluation, and no hosted dual-review validation. Region and idle proposals are plan-only, without claimed score improvement. The expiry page refreshes on request; scheduled notifications remain future work. Future work could add migrations and a separately authorized read-only cloud adapter. Presentation, screenshots and student review remain outstanding.
+## 10. RAG evaluation results
+
+The local evaluation used Ollama with `qwen3:1.7b` and `all-minilm`. It checked whether the assistant cited the expected policy section or declined a question outside the corpus.
+
+| Metric | Result |
+|---|---|
+| Questions (unanswerable) | 18 (3) |
+| Retrieval hit rate @3 | 15/15 supported questions (100%) |
+| Answer correctness under the evaluation criteria | 18/18 expected citations or refusals (100%) |
+| Unsupported questions declined | 3/3 |
+| Agent drafts with valid citations | 10/10 sampled drafts |
+
+[Evaluation results](docs/rag_evaluation.json) · [Evaluation code](infra/evaluate.py) · [Agent samples](docs/agent_sample.json)
+
+The automated browser tests use controlled chat responses. The saved evaluation and the screenshots in section 11 used live local models. Automated tests checked that dual review stops when the Groq key is missing. The evaluation made no live Groq calls.
+
+## 11. Screenshots
+
+The following examples use the November 2026 inventory. The engineer and approver worked in separate sessions against an isolated demonstration database. Policy chat and the agent used local Ollama models.
+
+### Compliance overview
+
+On 30 November 2026, 20,765 of 26,330 applicable checks passed. The dashboard shows the 30-day trend and the breakdown by account.
+
+![Compliance score of 78.86%, daily trend and account breakdown](docs/screenshots/02-overview.png)
+
+### Policy answer with a citation
+
+The engineer asks why a bucket needs encryption. Policy chat cites section GOV-01, revision 1, and displays the supporting passage.
+
+![Policy chat citing GOV-01 for the bucket encryption requirement](docs/screenshots/06-policy-chat.png)
+
+### Simulated outcome and audit history
+
+After approval, the simulation projects an increase from 70% to 80% for the selected bucket. The audit history records both users, the decision and its reason. The original snapshot remains unchanged.
+
+<img src="docs/screenshots/10-outcome-and-audit.png" alt="GOV-01 evidence, projected bucket score and timestamped approval history" width="540">
+
+### Additional screens
+
+| Screen | What to look for |
+|---|---|
+| [Sign-in](docs/screenshots/01-sign-in.png) | The engineer signs in with the credentials from the local setup. |
+| [Violation explorer](docs/screenshots/03-bucket-encryption.png) | Filtering by **Bucket encryption** narrows the list to 378 failed checks. |
+| [Resource evidence](docs/screenshots/04-violation-review.png) | The selected production bucket has encryption disabled and public access enabled. |
+| [Owner suggestion](docs/screenshots/05-owner-suggestion.png) | For a missing owner, the engineer can copy the suggested value and must verify it before submitting the fix. |
+| [Unsupported question](docs/screenshots/07-unsupported-question.png) | The assistant declines a leave-policy question because the indexed documents do not cover it. |
+| [Agent investigation](docs/screenshots/08-agent-trace.png) | The agent checks the policy and bucket settings, then submits proposal #1 for independent review. |
+| [Approval queue](docs/screenshots/09-approval-queue.png) | The approver receives a proposed fix and a separate request for a temporary exception. |
+| [Remediations](docs/screenshots/11-remediations.png) | The workspace distinguishes the simulated fix from the granted exception. |
+| [Exception expiry](docs/screenshots/12-exception-expiry.png) | The three-day exception appears in the seven-day expiry window with its owner and dates. |
+| [Data quality](docs/screenshots/13-data-quality.png) | Nine checks assess the daily inventory file separately from resource compliance. |
+| [Mobile view](docs/screenshots/14-mobile-violations.png) | The violation filters and results are shown at a 375-pixel viewport width. |
+
+## 12. Acknowledgements and AI assistance
+
+I used ChatGPT and Codex extensively for requirements analysis, architecture, implementation, test design, debugging and documentation, including the fictional policies and browser capture scripts. The project generates its inventory locally and uses no external dataset.
+
+The project uses [React](https://react.dev/), [FastAPI](https://fastapi.tiangolo.com/), [PostgreSQL](https://www.postgresql.org/docs/), [pgvector](https://github.com/pgvector/pgvector) and [Ollama](https://docs.ollama.com/). The tests use [pytest](https://docs.pytest.org/) and [Playwright](https://playwright.dev/). [Docker Compose](https://docs.docker.com/compose/) runs the local stack. The [Python](requirements-lock.txt) and [frontend](frontend/package-lock.json) lockfiles record dependency versions.
+
+## 13. Known limitations
+
+- The inventory covers 30 fixed dates. Loading new dates requires new input files and an explicit pipeline run.
+- Approved fixes are simulations. Region and idle-resource proposals produce review plans only.
+- Refreshing the browser clears the session. Editing `.env` does not reset passwords for existing accounts.
+- The Exceptions page recalculates expiry when opened or refreshed. It does not send reminders.
+- The evaluation covers a small, fixed policy corpus. Results can vary with new questions, policy revisions or model changes.

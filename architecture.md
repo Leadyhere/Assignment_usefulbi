@@ -1,6 +1,6 @@
 # PolicyGuard architecture — current implementation
 
-Updated 26 December 2026. The source and `infra/schema.sql` are authoritative; the final local revision awaits publication and CI. Historical design alternatives are in `decision.md`; the Word runbook contains expanded contracts and diagrams.
+PolicyGuard evaluates dated resource snapshots and keeps review decisions separate from the original observations. The [database schema](infra/schema.sql) defines the storage model. The [feature guide](docs/feature_guide.md) follows a finding from detection to review.
 
 ## Responsibilities
 
@@ -44,13 +44,13 @@ Nonapplicable types/conditions are recorded NOT_APPLICABLE. Policy sections TAG-
 
 ## Schema
 
-Thirteen tables: `users`, `resources`, `snapshots`, `resource_snapshots`, `rules`, `rule_results`, `daily_compliance`, `quality_results`, `remediations`, `exceptions`, `audit_log`, `policy_chunks`, `agent_runs`. Stable resource ID plus snapshot forms a unique observation. Each observation and rule have one result. A remediation references a failed result and requester; exception and audit reference remediation. Policy vectors are indexed by section/revision. See `infra/schema.sql` for constraints, FKs and indexes. The additive initializer is version 1 and does not replace explicit migrations for future changes.
+The fourteen tables are `users`, `resources`, `snapshots`, `resource_snapshots`, `rules`, `ruleset_history`, `rule_results`, `daily_compliance`, `quality_results`, `remediations`, `exceptions`, `audit_log`, `policy_chunks`, `agent_runs`. The ruleset history stores a fingerprint to prevent a changed rule set from silently replacing earlier results. A resource ID and snapshot uniquely identify each observation. Each observation and rule have one result. A remediation references a failed result and requester; exception and audit reference remediation. Each policy chunk stores its section, revision and embedding. The schema defines foreign keys, constraints and indexes. The additive initializer is version 1 and does not replace explicit migrations for future changes.
 
 ## Policy chat and agent
 
 The three synthetic Markdown documents are split into section chunks and embedded locally with Ollama all-minilm into pgvector. A question retrieves the nearest three, filters by similarity and keyword overlap, and the small local qwen3:1.7b selects a supported section. The response copies a source sentence and cites document, section and revision; unrelated topics abstain. Reindex after policy edits. The index currently includes 18 sections, including TAG-08.
 
-The agent selects from `get_violation`, `get_resource`, `search_policy`, `draft_remediation`. The server scopes arguments to the chosen violation, records inputs/outputs/errors and limits a run to six selections and 170 seconds. A valid result creates only a pending draft. A human-confirmed value is mandatory for a tag correction; exceptions need owner, controls, note and bounded dates. Optional Groq dual review is a separate, unvalidated-with-real-key mode; default local path needs no hosted key. Neither model can approve or change a cloud resource.
+The agent selects from `get_violation`, `get_resource`, `search_policy`, `draft_remediation`. The server scopes arguments to the chosen violation, records inputs/outputs/errors and limits a run to six selections and 170 seconds. A valid result creates only a pending draft. A human-confirmed value is mandatory for a tag correction; exceptions need owner, controls, note and bounded dates. Local review requires no hosted key. The optional Groq review was not tested with a live key. Neither model can approve or change a cloud resource.
 
 ## Decision state and security
 
@@ -62,8 +62,8 @@ stateDiagram-v2
     PENDING --> GRANTED: Different approver approves eligible exception
 ```
 
-Backend checks role and requester identity; the approval transaction locks the row, checks pending state and current evidence, applies the simulation or bounded exception, and writes one audit outcome. A repeated/concurrent decision conflicts. The original observation and Gold score remain unchanged. Region/idle fixes yield plan-only results without invented improvement. Browser tokens expire in one hour and live only in memory; local .env secrets are ignored by Git. No AWS role/policy or cloud write API exists.
+Backend checks role and requester identity; the approval transaction locks the row, checks pending state and current evidence, applies the simulation or bounded exception, and writes one audit outcome. A repeated/concurrent decision conflicts. The original observation and Gold score remain unchanged. Region/idle fixes yield plan-only results without invented improvement. Browser tokens expire in one hour and live only in memory; local .env secrets are ignored by Git. The application has no cloud write integration.
 
 ## HTTP and deployment
 
-Routes include `/auth/token`, `/auth/me`, `/health`, `/filters`, `/posture`, `/violations`, `/quality`, `/chat`, `/agent-runs`, `/remediations` and approval/rejection actions. See generated `/docs` and the runbook API table. Host ports: DB 55432, API 8000, Vite 5173, container UI 8080; Compose peers use `db:5432`. The local Ollama endpoint is 127.0.0.1:11434 for host API or host.docker.internal:11434 in Docker. No real AWS deployment is claimed.
+Routes include `/auth/token`, `/auth/me`, `/health`, `/filters`, `/posture`, `/violations`, `/quality`, `/chat`, `/agent-runs`, `/remediations` and approval/rejection actions. The API also exposes `/exceptions/expiry` and `/violations/{ident}/owner-suggestion`. See `/docs` for the request and response schemas. Host ports: DB 55432, API 8000, Vite 5173, container UI 8080; Compose peers use `db:5432`. The local Ollama endpoint is 127.0.0.1:11434 for host API or host.docker.internal:11434 in Docker.

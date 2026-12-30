@@ -16,3 +16,15 @@ test-results
 **/playwright-report
 37_Aviral_Nirgun
 data/bronze
+
+# Local working notes and separate submission materials
+memory.md
+phases.md
+decision.md
+project_requirements.md
+rules.md
+docs/implementation_notes.md
+docs/PolicyGuard_Technical_Runbook.docx
+.github/modernize/
+PolicyGuard_File_Guide.html
+PolicyGuard_Screenshots.zip
