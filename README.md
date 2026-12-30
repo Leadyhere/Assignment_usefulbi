@@ -164,7 +164,7 @@ After testing, use the restart command in section 7 to return to the demonstrati
 
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pushes and pull requests. It checks dependencies and lint, runs the pipeline twice, tests the backend and browser workflows, builds three Docker images and verifies the running Compose stack.
 
-[Run #59](https://github.com/Leadyhere/Assignment_usefulbi/actions/runs/52288902211) passed for commit [`de81fb1`](https://github.com/Leadyhere/Assignment_usefulbi/commit/de81fb18622bfd3617079cedd06f3348c9154a20). The workflow requires at least 60% backend line coverage. [GitHub Actions](https://github.com/Leadyhere/Assignment_usefulbi/actions) lists the result for each subsequent commit.
+[Run #60](https://github.com/Leadyhere/Assignment_usefulbi/actions/runs/52787423902) passed for commit [`b4c1947`](https://github.com/Leadyhere/Assignment_usefulbi/commit/b4c1947e0849b5d31e62e91eebaccb39d1b75ee6). The workflow requires at least 60% backend line coverage. [GitHub Actions](https://github.com/Leadyhere/Assignment_usefulbi/actions) lists the result for each subsequent commit.
 
 ## 9. Deployment
 
