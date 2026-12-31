@@ -2,7 +2,7 @@
 
 ## Reproduce the checks
 
-Use the [test instructions](../README.md#8-tests-and-ci) with a separate database. The browser tests create simulated proposals and decisions. The [CI workflow](../.github/workflows/ci.yml) runs on pushes and pull requests. Open [GitHub Actions](https://github.com/Leadyhere/Assignment_usefulbi/actions/workflows/ci.yml) and select the commit under review to see its result.
+Use the [test instructions](../README.md#8-tests-and-ci) with a separate database. The browser tests create simulated proposals and decisions. The [CI workflow](../.github/workflows/ci.yml) runs on pushes and pull requests. Open [GitHub Actions](https://github.com/Leadyhere/ubi-ec27-37-policyguard/actions/workflows/ci.yml) and select the commit under review to see its result.
 
 | Check | Evidence |
 |---|---|
