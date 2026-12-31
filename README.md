@@ -12,7 +12,7 @@ PolicyGuard helps engineers find cloud resources that breach policy and determin
 | Resources with at least one failed check | 2,660 of 3,000 |
 | Buckets that failed the encryption rule | 378 of 1,000 |
 
-[View application screenshots](#11-screenshots) · [Run locally](#7-run-locally) · [Check the latest CI run](https://github.com/Leadyhere/Assignment_usefulbi/actions/workflows/ci.yml)
+[View application screenshots](#11-screenshots) · [Run locally](#7-run-locally) · [Check the latest CI run](https://github.com/Leadyhere/ubi-ec27-37-policyguard/actions/workflows/ci.yml)
 
 ## 2. Architecture
 
@@ -76,8 +76,8 @@ ollama pull all-minilm
 For a fresh installation, open PowerShell in the parent directory and run the following commands. If you already have a checkout, open its root directory and run only the last command.
 
 ```powershell
-git clone https://github.com/Leadyhere/Assignment_usefulbi.git
-Set-Location Assignment_usefulbi
+git clone https://github.com/Leadyhere/ubi-ec27-37-policyguard
+Set-Location ubi-ec27-37-policyguard
 python -m infra.setup_local
 ```
 
@@ -164,7 +164,7 @@ After testing, use the restart command in section 7 to return to the demonstrati
 
 The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pushes and pull requests. It checks dependencies and lint, runs the pipeline twice, tests the backend and browser workflows, builds three Docker images and verifies the running Compose stack.
 
-[Run #60](https://github.com/Leadyhere/Assignment_usefulbi/actions/runs/52787423902) passed for commit [`b4c1947`](https://github.com/Leadyhere/Assignment_usefulbi/commit/b4c1947e0849b5d31e62e91eebaccb39d1b75ee6). The workflow requires at least 60% backend line coverage. [GitHub Actions](https://github.com/Leadyhere/Assignment_usefulbi/actions) lists the result for each subsequent commit.
+The CI workflow enforces a minimum backend line coverage of 60%. The latest build results, automated test reports and integration checks are available through [GitHub Actions](https://github.com/Leadyhere/ubi-ec27-37-policyguard/actions/workflows/ci.yml).
 
 ## 9. Deployment
 
